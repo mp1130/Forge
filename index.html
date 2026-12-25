@@ -6218,7 +6218,7 @@ function sheetStop(){ openSheet('<div class="disp h2">When to stop</div><div cla
 
 let safeFn = null;
 function sheetSafe(go, atRange){
-  safeFn = go;
+  safeFn = go; unlockAudio(); htLoad();
   openSheet('<div class="klabel acc">Every time</div><div class="disp h2 mt6">Before you draw</div>'+
     '<ul class="backlist go">'+[
       'An arrow is nocked for every single draw. Never let go of the string without one.',
@@ -6260,6 +6260,15 @@ function holdSteps(o){
   return st;
 }
 function htSay(list){ const c=coachCfg(); if(!c.on || c.style==='off') return; shutUp(); speakSegs(list); }
+/* load every timer line before the first draw, so a weak basement signal cannot make a word late */
+const HT_LINES = [...Object.values(HSAY), 'Switch sides.', 'Three.', 'Two.', 'One.'];
+function htLoad(){
+  const pack=vpack(), c=coachCfg(); if(!c.on || c.style==='off' || !VPACKS[pack]) return;
+  HT_LINES.map(vhash).filter(h=>VMAN.has(h)).forEach(async h=>{
+    const url='voice/'+pack+'/'+h+'.mp3'; if(VOICE.buf[url]) return;
+    try{ const ab=await vfetch(url); if(audioCtx && !VOICE.buf[url]){ const b=await new Promise((res,rej)=>audioCtx.decodeAudioData(ab,res,rej)); VOICE.buf[url]=b; } }catch(e){}
+  });
+}
 function tone(list){
   try{ if(!audioCtx) return; const now=audioCtx.currentTime;
     list.forEach(([f,at,len])=>{ const o=audioCtx.createOscillator(), g=audioCtx.createGain(); o.type='sine'; o.frequency.value=f; o.connect(g); g.connect(audioCtx.destination);
@@ -6269,7 +6278,7 @@ function tone(list){
 }
 function holdStart(o){
   Object.assign(HT, {mode:o.mode, n:o.n, title:o.title||'Full draw holds', back:o.back||UI.view, onDone:o.onDone||null, fig:o.fig||'', i:0, done:0, steps:holdSteps(o)});
-  closeSheet(); stopRest(); shutUp(); unlockAudio(); keepAwake(true);
+  closeSheet(); stopRest(); shutUp(); unlockAudio(); htLoad(); keepAwake(true);
   UI.view='hold'; htEnter();
   clearInterval(HT.timer); HT.timer=setInterval(htTick, 200);
 }
