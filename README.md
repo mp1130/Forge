@@ -2,7 +2,8 @@
 
 An 8 week bow shooting plan in one web page.
 
-- Four home days a week at about 20 minutes, with dumbbells and bands
+- Four home days a week with dumbbells and bands, one move at a time, at least 3 sets of each
+- One-arm and one-leg moves finish every set on one side before switching
 - Full draw holds with a hands free timer that ends each hold with a shot
 - Range trips with an arrow counter and pin float tracking
 - Knee, hip and elbow work every day, easy weeks at 4 and 8

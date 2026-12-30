@@ -351,36 +351,37 @@ const $ = s => document.querySelector(s);
    which person is training. Each profile keeps its own storage key, so
    nothing is shared between the two. */
 
-/* ---------- FORGE is a bow shooting plan: 8 weeks, about 20 minutes a day ----------
+/* ---------- FORGE is a bow shooting plan: 8 weeks, four home days plus the range ----------
    The numbers for every week live in these short tables. The workouts, the
    spoken coach and the 8 week table all read from here, so they always agree. */
 const BOW_WEEKS = [
-  {name:'Learn the moves', left:3, txt:'Light weights. Learn each move and take your time.'},
-  {name:'Add a set',       left:3, txt:'Same weights. The first pair of the day goes from 2 sets to 3.'},
-  {name:'Add reps',        left:2, txt:'Same weights, a couple more reps per set, longer holds.'},
-  {name:'Easy week',       left:4, easy:1, txt:'Same weights, about half the sets, short holds. Your joints and tendons catch up this week, so do not add to it.'},
-  {name:'Add weight',      left:2, txt:'Go up about 5 lb, or one band. The reps drop back down while you get used to it.'},
-  {name:'Lock it in',      left:2, txt:'Same weights as week 5. Make every rep and every hold look the same.'},
-  {name:'Top week',        left:2, txt:'The most reps and the longest holds of the whole plan.'},
-  {name:'Easy week, then retest', left:4, easy:1, txt:'Cut back again. At the end of the week check your pin float on the trainer and compare it to where you started.'}
+  {name:'Learn the moves', left:3, txt:'Light weights, 3 sets of everything. Learn each move and take your time.'},
+  {name:'Add reps',        left:3, txt:'Same weights, a couple more reps or seconds on every set, and one more bow hold.'},
+  {name:'Add a set',       left:2, txt:'Same weights and reps. The big lifts go from 3 sets to 4, and the holds get a little longer.'},
+  {name:'Easy week',       left:4, easy:1, txt:'Same weights and still 3 sets, but about half the reps and short holds. Your joints and tendons catch up this week, so do not add to it.'},
+  {name:'Add weight',      left:2, txt:'Go up about 5 lb, or one band. It is back to 3 sets and lower reps while you get used to it.'},
+  {name:'Add reps again',  left:2, txt:'Same weights as week 5, a couple more reps on every set, and longer holds.'},
+  {name:'Top week',        left:2, txt:'The big lifts go back to 4 sets, with the longest bow holds of the whole plan.'},
+  {name:'Easy week, then retest', left:4, easy:1, txt:'Still 3 sets, about half the reps. At the end of the week check your pin float on the trainer and compare it to where you started.'}
 ];
 const BW = {
   need:3,                                  // sessions logged before a week counts
-  mainSets: [2,3,3,2,3,3,3,2],
-  smallSets:[2,2,2,1,2,2,2,1],
+  bigSets:  [3,3,4,3,3,3,4,3],             // never under 3, and on one-sided moves this is per side
+  smallSets:[3,3,3,3,3,3,3,3],
   reps:{
-    main:     [[8,10],[8,10],[10,12],[8,10],[8,10],[8,10],[10,12],[8,10]],
-    arm:      [[8,10],[8,10],[8,10],[8,10],[6,8],[8,10],[8,10],[8,10]],
-    press:    [[6,8],[6,8],[8,10],[6,8],[6,8],[8,10],[8,10],[6,8]],
-    one:      [[6,8],[6,8],[8,10],[6,8],[6,8],[8,10],[8,10],[6,8]],
-    small:    [[10,12],[12,15],[12,15],[10,12],[10,12],[12,15],[12,15],[10,12]],
-    smallside:[[8,10],[10,12],[10,12],[8,10],[8,10],[10,12],[10,12],[8,10]]
+    main:     [[8,10],[10,12],[10,12],[5,6],[8,10],[10,12],[10,12],[5,6]],
+    arm:      [[8,10],[10,12],[10,12],[5,6],[6,8],[8,10],[8,10],[5,6]],
+    press:    [[6,8],[8,10],[8,10],[4,5],[6,8],[8,10],[8,10],[4,5]],
+    one:      [[6,8],[8,10],[8,10],[4,5],[6,8],[8,10],[8,10],[4,5]],
+    small:    [[10,12],[12,15],[12,15],[6,8],[10,12],[12,15],[12,15],[6,8]],
+    smallside:[[8,10],[10,12],[10,12],[5,6],[8,10],[10,12],[10,12],[5,6]]
   },
-  big:{main:1, arm:1, press:1},            // these use mainSets, the rest use smallSets
-  secPerRep:{main:4, arm:3.6, press:3.6, one:4, small:3, smallside:3},
-  plank:[15,20,25,15,25,25,30,15],
+  big:{main:1, arm:1, press:1},            // these use bigSets, the rest use smallSets
+  secPerRep:{main:4, arm:3.6, press:3.6, one:4, small:3.4, smallside:4},
+  rest:{big:60, small:45, swap:20, hold:15, turn:10},   // big two-handed lifts, everything else, changing sides, between timed holds, changing sides on the timer
+  plank:[15,20,25,15,25,30,30,15],
   bow: {sets:[4,5,5,3,5,5,5,3], sec:[10,10,12,10,15,18,20,10], rest:40},
-  band:{sets:[2,2,2,2,2,3,3,2], sec:[15,20,25,15,30,25,30,15]},
+  band:{sets:[3,3,3,3,3,3,3,3], sec:[15,20,25,15,25,30,30,15]},
   range:[
     {arrows:40, holds:3, sec:10, far:'10 to 20 yards'},
     {arrows:45, holds:3, sec:10, far:'10 to 20 yards'},
@@ -392,37 +393,38 @@ const BW = {
     {arrows:30, holds:2, sec:10, far:'10 yards for the retest, then 20', test:1}
   ]
 };
-/* kind picks the row in the tables above. pair = done back to back.
+/* kind picks the row in the tables above. Moves run one at a time, in this order.
+   side = one side at a time: every set on one side, then every set on the other.
    wt = weight for weeks 1 to 4, then weeks 5 to 8. lb = what the logger starts on. */
 const FORGE_PROGRAM = {
   lowA:{focus:'Bow holds first, then knees, core and ankles',slots:[
     {id:'bow_hold',kind:'bow',wt:['Your bow, arrow nocked','Your bow, arrow nocked']},
-    {id:'goblet_squat',kind:'main',pair:'A',lb:25,wt:['25 to 35 lb','30 to 40 lb']},
-    {id:'side_plank',kind:'plank',pair:'A',side:1,wt:['Knees bent is fine','Legs straight']},
-    {id:'step_down',kind:'one',pair:'B',side:1,wt:['Bodyweight','Hold 5 to 10 lb']},
-    {id:'calf_raise',kind:'small',pair:'B',lb:20,wt:['Hold 20 lb','Hold 30 lb']}
+    {id:'goblet_squat',kind:'main',lb:25,wt:['25 to 35 lb','30 to 40 lb']},
+    {id:'side_plank',kind:'plank',side:1,wt:['Knees bent is fine','Legs straight']},
+    {id:'step_down',kind:'one',side:1,wt:['Bodyweight','Hold 5 to 10 lb']},
+    {id:'calf_raise',kind:'small',lb:20,wt:['Hold 20 lb','Hold 30 lb']}
   ]},
   upA:{focus:'Pull and push, rotator cuff, elbows, then band holds',slots:[
-    {id:'db_row',kind:'arm',pair:'A',side:1,lb:30,wt:['30 to 40 lb','35 to 45 lb']},
-    {id:'pushup_plus',kind:'main',pair:'A',wt:['Hands on a chair or the floor','On the floor']},
-    {id:'ext_rotation',kind:'smallside',pair:'B',side:1,wt:['Light band','Next band up']},
-    {id:'wrist_lower',kind:'smallside',pair:'B',side:1,lb:3,wt:['3 to 5 lb','5 to 8 lb']},
-    {id:'band_hold',kind:'band',side:1,wt:['Light or medium band','Next band up, last round on one leg']}
+    {id:'db_row',kind:'arm',side:1,lb:30,wt:['30 to 40 lb','35 to 45 lb']},
+    {id:'pushup_plus',kind:'main',wt:['Hands on a chair or the floor','On the floor']},
+    {id:'ext_rotation',kind:'smallside',side:1,wt:['Light band','Next band up']},
+    {id:'wrist_lower',kind:'smallside',side:1,lb:3,wt:['3 to 5 lb','5 to 8 lb']},
+    {id:'band_hold',kind:'band',side:1,wt:['Light or medium band','Next band up, last hold on one leg']}
   ]},
   lowB:{focus:'Bow holds first, then hips, core and balance',slots:[
     {id:'bow_hold',kind:'bow',wt:['Your bow, arrow nocked','Your bow, arrow nocked']},
-    {id:'rdl',kind:'main',pair:'A',lb:25,wt:['25 to 30 lb each hand','30 to 35 lb each hand']},
-    {id:'pallof_press',kind:'one',pair:'A',side:1,wt:['Medium band','Medium band, step farther out']},
-    {id:'split_squat',kind:'one',pair:'B',side:1,wt:['Bodyweight','Hold 10 lb each hand']},
-    {id:'hip_raise',kind:'smallside',pair:'B',side:1,wt:['Bodyweight','Rest 3 to 5 lb on your thigh']}
+    {id:'rdl',kind:'main',lb:25,wt:['25 to 30 lb each hand','30 to 35 lb each hand']},
+    {id:'pallof_press',kind:'one',side:1,wt:['Medium band','Medium band, step farther out']},
+    {id:'split_squat',kind:'one',side:1,wt:['Bodyweight','Hold 10 lb each hand']},
+    {id:'hip_raise',kind:'smallside',side:1,wt:['Bodyweight','Rest 3 to 5 lb on your thigh']}
   ]},
   upB:{focus:'Lats, shoulders, elbows, then band holds',slots:[
-    {id:'band_pulldown',kind:'main',pair:'A',wt:['Medium band','Next band up']},
-    {id:'hk_press',kind:'press',pair:'A',side:1,lb:15,wt:['15 to 20 lb','20 to 25 lb']},
-    {id:'y_raise',kind:'smallside',pair:'B',wt:['No weight','Hold 2 to 3 lb']},
-    {id:'hammer_curl',kind:'small',pair:'B',lb:15,wt:['15 to 20 lb','20 to 25 lb']},
-    {id:'face_pull',kind:'small',pair:'B',wt:['Light band','Medium band']},
-    {id:'band_hold',kind:'band',side:1,wt:['Light or medium band','Next band up, last round on one leg']}
+    {id:'band_pulldown',kind:'main',wt:['Medium band','Next band up']},
+    {id:'hk_press',kind:'press',side:1,lb:15,wt:['15 to 20 lb','20 to 25 lb']},
+    {id:'y_raise',kind:'smallside',wt:['No weight','Hold 2 to 3 lb']},
+    {id:'hammer_curl',kind:'small',lb:15,wt:['15 to 20 lb','20 to 25 lb']},
+    {id:'face_pull',kind:'small',wt:['Light band','Medium band']},
+    {id:'band_hold',kind:'band',side:1,wt:['Light or medium band','Next band up, last hold on one leg']}
   ]},
   cardio:{focus:'Easy spin, 10 to 20 minutes',slots:[
     {id:'easy_bike',kind:'small',wt:['','']}
@@ -471,7 +473,7 @@ const FORGER_PROGRAM = {
 const PROFILES = {
   forge:{
     id:'forge', name:'FORGE', tag:'Bow strength & steady aim', who:'Michael', lsKey:'forge_v1',
-    pitch:'Steady aim and stronger joints · 20 minutes at home with dumbbells, bands and your bow',
+    pitch:'Steady aim and stronger joints · 8 weeks at home with dumbbells, bands and your bow',
     dayTypes:['lowA','upA','range','lowB','upB','range','rest'],
     liftOrder:['lowA','upA','lowB','upB'], partner:'Her',
     dayMeta:{
@@ -500,7 +502,6 @@ const PROFILES = {
       elbow:['wrist_lower','hammer_curl','curl','oh_tricep'],
       bow:['bow_hold','band_hold']
     },
-    warmSec:30,                                     // warm-up moves run 30 s so the day fits in 20 minutes
     warmDay:{
       lowA:['dy_hipcircle','dy_bwsquat','dy_wrist','dy_pullapart','dy_banddraw'],
       upA: ['dy_catcow','dy_balance','dy_wrist','dy_armcircle','dy_pullapart'],
@@ -509,9 +510,9 @@ const PROFILES = {
       range:['dy_hipcircle','dy_bwsquat','dy_wrist','dy_armcircle','dy_pullapart','dy_banddraw']
     },
     coolDay:{
-      lowA:['st_quad','st_hipflexor'], upA:['st_chest','st_forearm'],
+      lowA:['st_quad','st_hipflexor'], upA:['st_chest1','st_forearm'],
       lowB:['st_fig4','st_calf'],      upB:['st_lat','st_cross'],
-      range:['st_chest','st_cross','st_forearm']
+      range:['st_chest1','st_cross','st_forearm']
     },
     warmup:[],
     quick:[
@@ -527,7 +528,7 @@ const PROFILES = {
     profile:{heightIn:71, weightLb:200, calorieLift:2800, calorieRest:2600, proteinG:190},
     settings:{carbLift:290, carbRest:240, fatG:80, waterGoalL:3.5},
     targetsNote:'Plan defaults: lift 2,700–2,900 kcal · rest 2,500–2,700 (carbs ~40–60 g lower) · protein 180–200 g · fat 70–90 g.',
-    rules:'<b>Mon</b> legs, <b>Tue</b> upper, <b>Thu</b> legs, <b>Fri</b> upper, so you and FORGER still train on the same kind of day. <b>Wed</b> and <b>Sat</b> are for the range, or any day you can get out. <b>Sunday</b> is off. Lower every rep for three seconds and stop with 2 or 3 good reps left. Every day has something for your knees, hips and elbows.',
+    rules:'<b>Mon</b> legs, <b>Tue</b> upper, <b>Thu</b> legs, <b>Fri</b> upper, so you and FORGER still train on the same kind of day. <b>Wed</b> and <b>Sat</b> are for the range, or any day you can get out. <b>Sunday</b> is off. One move at a time, at least 3 sets of each. On one-arm and one-leg moves you finish every set on one side before you switch. Lower every rep for three seconds and stop with 2 or 3 good reps left. Every day has something for your knees, hips and elbows.',
     cardio:{title:'Easy Bike', sub:'10 to 20 minutes, easy enough to talk.', btn:'Log bike ride', done:'Ride logged ✓', doneSub:'Easy day handled.', libTitle:'Easy Bike', libSub:'Any day. 10 to 20 easy minutes loosens stiff knees and hips.'},
     rest:{title:'Rest', sub:'Day off. A 20 minute walk or the morning loosen-up is plenty.'},
     trainedSub:'Eat, walk, sleep. That is when you get stronger.',
@@ -1589,7 +1590,7 @@ band_hold:{n:'Band Draw Hold',grp:'bow',mus:['Upper back','Rear delts','Rotator 
   'Pick a spot on the wall and push your bow arm out toward it.',
   'Pull the other end back to your anchor until your elbow is behind you.',
   'Hold for the count and keep your front knuckles on the spot.',
-  'Ease it back, then do the other side. Working both sides keeps your back even.'],
+  'Ease it back and rest a few seconds. Do every hold on this side, then switch. Working both sides keeps your back even.'],
  cues:[
   'Squeeze the draw side shoulder blade toward your spine.',
   'Bow shoulder down, front arm long.',
@@ -1606,7 +1607,7 @@ band_hold:{n:'Band Draw Hold',grp:'bow',mus:['Upper back','Rear delts','Rotator 
  subs:[
   'Too easy: grab the band shorter, or double it.',
   'Too hard: lighter band, or half the time.',
-  'From week 5: do the last round standing on one leg, next to a wall.']},
+  'From week 5: do the last hold on each side standing on one leg, next to a wall.']},
 
 step_down:{n:'Slow Step-Down',grp:'legs',mus:['Quads','Glutes','Balance'],
  setup:'Stand on the bottom stair or a low sturdy step with one foot hanging off, and a hand near the wall.',
@@ -1615,7 +1616,7 @@ step_down:{n:'Slow Step-Down',grp:'legs',mus:['Quads','Glutes','Balance'],
   'Sit your hips back a little and lower the free heel toward the floor.',
   'Tap the heel lightly. Do not drop onto it.',
   'Push through the whole foot to stand back up.',
-  'Finish one side, then switch.'],
+  'Do every set on one leg, then switch.'],
  cues:[
   'Knee points over the middle toes the whole way.',
   'Take three full seconds to lower.',
@@ -1640,7 +1641,7 @@ split_squat:{n:'Split Squat',grp:'legs',mus:['Quads','Glutes','Balance'],
   'Keep your feet hip width apart, like they are on train tracks.',
   'Lower straight down until the back knee is just above the floor.',
   'Push through the front foot to stand. Your feet do not move.',
-  'Finish one side, then switch.'],
+  'Do every set on one leg, then switch.'],
  cues:[
   'Straight down, straight up.',
   'Front knee follows the toes.',
@@ -1665,7 +1666,7 @@ hip_raise:{n:'Side-Lying Leg Raise',grp:'legs',mus:['Glute medius','Outer hip','
   'Turn the top toes slightly toward the floor.',
   'Lift the top leg to about 45 degrees.',
   'Pause one second, then lower for three seconds.',
-  'Finish one side, then roll over.'],
+  'Do every set on one side, then roll over.'],
  cues:[
   'Lead with the heel.',
   'Hips stacked. Do not roll back.',
@@ -1715,7 +1716,7 @@ ext_rotation:{n:'Band External Rotation',grp:'pull',mus:['Rotator cuff','Rear de
   'Start with your forearm across your belly.',
   'Swing your forearm out to the side without moving the elbow.',
   'Pause one second, then take three seconds to come back.',
-  'Finish one side, then turn around.'],
+  'Do every set on one arm, then turn around.'],
  cues:[
   'Elbow stays pinned to the towel.',
   'Only the forearm swings.',
@@ -1740,7 +1741,7 @@ wrist_lower:{n:'Slow Wrist Lower',grp:'elbow',mus:['Forearms','Elbow tendons'],
   'Use your other hand to help lift the back of your hand up.',
   'Lower it by yourself for three to four seconds.',
   'Help it back up and go again.',
-  'Finish one side, then switch.'],
+  'Do every set on one arm, then switch.'],
  cues:[
   'The slow way down is the part that counts.',
   'Forearm stays on your thigh.',
@@ -1764,7 +1765,7 @@ hk_press:{n:'Half-Kneeling One-Arm Press',grp:'push',mus:['Shoulders','Triceps',
   'Squeeze the glute on the kneeling side and stack your ribs over your hips.',
   'Press until your arm is straight, right beside your ear.',
   'Lower for three seconds back to the shoulder.',
-  'Finish one side, then switch your knee and your arm.'],
+  'Do every set on one arm, then switch your knee and your arm.'],
  cues:[
   'Squeeze the back glute the whole time.',
   'Ribs down. No leaning.',
@@ -1832,6 +1833,16 @@ hammer_curl:{n:'Hammer Curl',grp:'elbow',mus:['Biceps','Forearms','Elbow tendons
 });
 Object.assign(LOAD, {bow_hold:'time', band_hold:'time', step_down:'bw', split_squat:'bw', hip_raise:'bw', pushup_plus:'bw',
   ext_rotation:'band', wrist_lower:'db', hk_press:'db', y_raise:'bw', hammer_curl:'db'});
+/* the older shared moves say to switch after each set. His plan finishes a side first. */
+const SIDE_STEPS = [
+  ['Finish the set, then switch sides.','Do every set on one arm, then switch.'],
+  ['Lower slowly, switch sides.','Lower slowly. Do every hold on one side, then switch.'],
+  ['Finish all reps, then turn around and do the other side.','Do every set on one side, then turn around.'],
+  ['Finish all reps, then switch legs.','Do every set on one leg, then switch.'],
+  ['Finish all reps on one side, then switch.','Do every set on one side, then switch.'],
+  ['Finish all reps on one leg, then switch.','Do every set on one leg, then switch.']
+];
+const stepTxt = s => { if(P.id==='forge') for(const [a,b] of SIDE_STEPS) if(s.includes(a)) return s.replace(a,b); return s; };
 
 </script>
 <script>
@@ -1844,7 +1855,7 @@ function defaults(){
     v:1,
     profileId:P.id, keysV:2, intensityV:1,
     profile:Object.assign({}, P.profile),
-    settings:Object.assign({theme:'dark', restCompound:90, restIso:60, restBow:20,
+    settings:Object.assign({theme:'dark', restCompound:90, restIso:60, restBig:60, restSmall:45,
               coach:{on:true, every:'mile', targetPace:0, style:'coach', lines:[]}}, P.settings),
     quickMeals: QUICK_DEFAULT.map(m=>Object.assign({},m)),
     overrides:{},              // dayKey -> {slotIndex: exerciseId}
@@ -2159,7 +2170,7 @@ const UI = {view:'home', prevDay:null, exId:null, exBack:'home', foodDate:todayS
 const NOTAB = {player:1, exercise:1, choose:1, stretch:1, range:1, hold:1};
 
 /* FORGE copy reads without long dashes */
-const noDash = h => P.id!=='forge' ? h : String(h).replace(/\s[—–]\s([a-z])/g, (m,c)=>'. '+c.toUpperCase()).replace(/\s[—–]\s/g, '. ');
+const noDash = h => P.id!=='forge' ? h : String(h).replace(/([.!?])\s[—–]\s/g, '$1 ').replace(/\s[—–]\s([a-z])/g, (m,c)=>'. '+c.toUpperCase()).replace(/\s[—–]\s/g, '. ');
 function paint(html, keepScroll){
   html = noDash(html);
   const y = window.scrollY||0;
@@ -2599,7 +2610,7 @@ function rExercise(){
   figBlock(id)+
   musclesCard(E.mus||[], 'Muscles worked')+
   sec('Setup &amp; equipment','<div class="mt6">'+esc(E.setup)+'</div>')+
-  sec('How to do it','<ol>'+E.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>')+
+  sec('How to do it','<ol>'+E.steps.map(s=>'<li>'+esc(stepTxt(s))+'</li>').join('')+'</ol>')+
   sec('What good form looks like', list(E.cues,'cuel'))+
   sec('Common mistakes', list(E.mistakes,'badl'))+
   sec('Breathing','<div class="mt6">'+esc(E.breath)+'</div>')+
@@ -2646,7 +2657,7 @@ function rSettings(){
     '</div><div class="fine mt10">'+P.targetsNote+'</div></div>'+
   '<div class="card"><span class="klabel">Rest timer</span>'+
     '<div class="grid2 mt10">'+
-      (P.id==='forge' ? numRow('Between moves (sec)','settings.restBow',st.restBow||20,5) :
+      (P.id==='forge' ? numRow('Big lifts (sec)','settings.restBig',st.restBig||60,5)+numRow('Other moves (sec)','settings.restSmall',st.restSmall||45,5) :
       numRow('Compounds (sec)','settings.restCompound',st.restCompound,15)+
       numRow('Isolation (sec)','settings.restIso',st.restIso,15))+
     '</div><div class="fine mt10">Starts automatically each time a set is logged. +15s and Skip live on the timer itself.</div></div>'+
@@ -2712,7 +2723,7 @@ function sheetWorkout(id){
     ? '<div class="sub mt6 num">'+(w.durationMin||0)+' min easy spin'+(w.notes?' · '+esc(w.notes):'')+'</div>'
     : (w.exercises||[]).map(ex=>{
         const E=EXDB[ex.exerciseId];
-        const line=(ex.sets||[]).map(s=>(s.warmup?'w':'')+setShort(ex.exerciseId,s)+(s.rpe?('@'+s.rpe):'')).join(', ');
+        const line=(ex.sets||[]).some(s=>s.sd) ? setsLine(ex.exerciseId, ex.sets, ', ') : (ex.sets||[]).map(s=>(s.warmup?'w':'')+setShort(ex.exerciseId,s)+(s.rpe?('@'+s.rpe):'')).join(', ');
         return '<div class="listrow"><div class="lr-main"><div class="lr-t">'+esc(E?E.n:ex.exerciseId)+'</div><div class="lr-s num">'+ (line||'—') +'</div></div></div>';
       }).join('') + (w.notes? '<div class="fine mt10">Notes: '+esc(w.notes)+'</div>':'');
   openSheet('<div class="disp h2">'+esc(DAY_META[w.dayKey]?DAY_META[w.dayKey].name:w.dayKey)+'</div>'+
@@ -3943,7 +3954,7 @@ function weeklyMuscleHeat(){
     if(w.date < since) continue;
     for(const ex of (w.exercises||[])){
       const E = EXDB[ex.exerciseId]; if(!E) continue;
-      const n = (ex.sets||[]).filter(s=>!s.warmup).length; if(!n) continue;
+      const n = (ex.sets||[]).reduce((q,s)=>q+(s.warmup?0:s.sd?0.5:1),0); if(!n) continue;
       const regs = musRegions(E.mus||[]), prim = musRegions((E.mus||[]).slice(0,1));
       for(const r of regs) tally[r] = (tally[r]||0) + n*(prim.includes(r)?1:0.5);
     }
@@ -5300,18 +5311,23 @@ Object.assign(STRETCHDB, {
 dy_wrist:{n:'Wrist and Elbow Rolls',area:['Forearms','Elbow tendons'],hold:30,sides:false,dyn:true,
   how:['Elbows at your sides, forearms out in front.','Bend your wrists up and down, then turn your palms up and down.','Finish by straightening and bending your elbows slowly.'],
   cue:'Smooth and easy. No snapping at the ends.'},
-dy_banddraw:{n:'Slow Band Draws',area:['Upper back','Rear delts','Rotator cuff'],hold:40,sides:false,dyn:true,fig:'band_hold',
-  how:['Hold a light band the way you hold your bow.','Pull it slowly to your anchor, pause for one second, and ease it back.','About five on each side.'],
+dy_banddraw:{n:'Slow Band Draws',area:['Upper back','Rear delts','Rotator cuff'],hold:30,sides:true,dyn:true,fig:'band_hold',
+  how:['Hold a light band the way you hold your bow.','Pull it slowly to your anchor, pause for one second, and ease it back.','At least three slow ones on this side. The timer tells you when to switch.'],
   cue:'Pull with your elbow and shoulder blade, not your hand.'},
-dy_balance:{n:'One-Leg Bow Stand',area:['Glutes','Ankles','Core'],hold:20,sides:true,dyn:false,
-  how:['Stand on one leg next to a wall.','Raise your bow arm toward a spot and keep your fist still.','Knee soft, hips level.'],
-  cue:'Pick one spot and stare at it.'}
+dy_balance:{n:'One-Leg Bow Raise',area:['Glutes','Ankles','Core'],hold:30,sides:true,dyn:true,
+  how:['Stand on one leg next to a wall.','Raise your bow arm to a spot, hold it still for three seconds, then lower it.','At least three on this leg. The timer tells you when to switch.'],
+  cue:'Pick one spot and stare at it.'},
+st_chest1:Object.assign({}, STRETCHDB.st_chest, {sides:true, fig:'st_chest'})
 });
+/* seconds to ease off between holds on the same side, and to change sides */
+const ST_EASE = 5, ST_TURN = 8;
+/* a one-sided stretch is held three times on a side before it switches */
+function stReps(id){ const st=STRETCHDB[id]; return P.id==='forge' && st && st.sides && !st.dyn && !st.fin && !st.rest ? 3 : 1; }
 /* the four minute loosener for stiff mornings */
 const MORNING_FLOW = ['dy_catcow','dy_hipcircle','dy_bwsquat','dy_calfpump','dy_wrist','dy_armcircle'];
 Object.assign(STRETCH_MAP, {
-  bow_hold:['st_cross','st_chest'], band_hold:['st_cross','st_chest'], step_down:['st_quad','st_calf'], split_squat:['st_hipflexor','st_quad'],
-  hip_raise:['st_fig4','st_itband'], pushup_plus:['st_chest','st_tricep'], ext_rotation:['st_cross'], wrist_lower:['st_forearm'],
+  bow_hold:['st_cross','st_chest1'], band_hold:['st_cross','st_chest1'], step_down:['st_quad','st_calf'], split_squat:['st_hipflexor','st_quad'],
+  hip_raise:['st_fig4','st_itband'], pushup_plus:['st_chest1','st_tricep'], ext_rotation:['st_cross'], wrist_lower:['st_forearm'],
   hk_press:['st_tricep','st_hipflexor'], y_raise:['st_lat','st_child'], hammer_curl:['st_forearm']
 });
 
@@ -5341,10 +5357,11 @@ function finisherFor(dayKey){ if(P.id==='forge') return []; return ((FINISHERS[P
 function finisherMoves(ids){ return [...new Set((ids||[]).filter(id=>id!=='fn_rest'))]; }
 function warmupFor(dayKey){ return ((P.warmDay||WARM_DAY)[dayKey]||[]).filter(id=>STRETCHDB[id]); }
 /* a static stretch used inside a warm-up is a short hold, not a full one */
-function holdFor(id, kind){ const st=STRETCHDB[id]; if(!st) return 0; if(P.warmSec && kind==='warm' && st.dyn) return Math.min(st.hold, P.warmSec); return (kind==='warm' && !st.dyn && !st.fin) ? Math.min(st.hold, 15) : st.hold; }
+function holdFor(id, kind){ const st=STRETCHDB[id]; if(!st) return 0; if(stReps(id)>1) return Math.min(st.hold, 15); return (kind==='warm' && !st.dyn && !st.fin) ? Math.min(st.hold, 15) : st.hold; }
 function holdTxt(id, kind){ const h=holdFor(id,kind); return h>=120 ? Math.round(h/60)+' min' : h+' s'; }
 
-function stretchesFor(exId){ return (STRETCH_MAP[exId]||[]).filter(id=>STRETCHDB[id]); }
+const mySt = id => P.id==='forge' && id==='st_chest' ? 'st_chest1' : id;   // one arm at a time, both arms
+function stretchesFor(exId){ return (STRETCH_MAP[exId]||[]).map(mySt).filter(id=>STRETCHDB[id]); }
 function cooldownFor(dayKey){
   if(dayKey==='cardio') return RUN_COOLDOWN.slice();
   const cd = (P.coolDay||COOL_DAY)[dayKey];
@@ -5357,6 +5374,7 @@ function cooldownFor(dayKey){
   return list;
 }
 function stretchMinutes(ids, kind){
+  if(P.id==='forge') return ids.length ? Math.max(1, Math.round(flowSecs(ids.filter(id=>STRETCHDB[id]), kind)/60)) : 0;
   let sec=0; for(const id of ids){ const st=STRETCHDB[id]; if(st) sec+= holdFor(id,kind)*(st.sides?2:1); }
   return sec? Math.max(1, Math.round(sec/60)) : 0;
 }
@@ -5365,18 +5383,19 @@ function stretchChips(exId){
   if(!ids.length) return '';
   return '<div class="card"><span class="klabel">Stretch after</span><div class="stchips">'+
     ids.map(id=>'<button class="chip" data-a="st-one" data-id="'+id+'">'+esc(STRETCHDB[id].n)+'</button>').join('')+
-    '</div><div class="fine mt6">30 s each side after the session, while the muscle is warm.</div></div>';
+    '</div><div class="fine mt6">'+(P.id==='forge'?'Three 15 second holds on each side after the session, while the muscle is warm.':'30 s each side after the session, while the muscle is warm.')+'</div></div>';
 }
 
 /* ---------- the player ---------- */
-const ST = {list:[], i:0, side:0, left:0, run:false, timer:null, back:'home', label:'Cool-down', kind:'cooldown', onDone:null};
+const ST = {list:[], i:0, side:0, rep:0, left:0, run:false, timer:null, back:'home', label:'Cool-down', kind:'cooldown', onDone:null};
 /* seconds to get into position before the clock starts */
 function prepFor(i, side){
   const st = STRETCHDB[ST.list[i]]; if(!st || st.rest) return 0;
-  if(side===1) return 5;
+  if(ST.rep) return ST_EASE;
+  if(side===1) return P.id==='forge' ? ST_TURN : 5;
   const prev = STRETCHDB[ST.list[i-1]];
   if(prev && prev.rest) return 0;
-  return st.fin || (P.warmSec && ST.kind==='warm') ? 5 : 8;
+  return st.fin ? 5 : 8;
 }
 function stretchBegin(){
   const pr = prepFor(ST.i, ST.side);
@@ -5390,7 +5409,7 @@ function stretchGo(){
 }
 function stretchStart(ids, label, back, kind){
   ST.list = ids.filter(id=>STRETCHDB[id]); if(!ST.list.length) return;
-  ST.i=0; ST.side=0; ST.run=true; ST.back=back||UI.view; ST.label=label||'Cool-down'; ST.kind=kind||'cooldown';
+  ST.i=0; ST.side=0; ST.rep=0; ST.run=true; ST.back=back||UI.view; ST.label=label||'Cool-down'; ST.kind=kind||'cooldown';
   stretchBegin();
   unlockAudio();
   nav('stretch');
@@ -5405,10 +5424,11 @@ function stretchSay(){
   const own = !ST.side && VOICE.urls['st:'+ST.list[ST.i]];
   const nxt = STRETCHDB[ST.list[ST.i+1]];
   const talk = st.rest ? ['Rest. Twenty seconds.', st.cue, nxt && nxt.fin ? 'Next up, '+nxt.n+'.' : null]
+             : ST.rep ? [VSEG.again]
              : ST.side ? ['Switch sides.', st.cue]
              : [VSEG.stBody(ST.list[ST.i]), st.cue, VSEG.holdTail(ST.list[ST.i], ST.kind)];
   void len;
-  say(st.n+' · '+len+(side?' ·'+side:'')+' — '+st.cue, true, own ? 'st:'+ST.list[ST.i] : (ST.side ? 'switch' : (st.dyn ? 'next' : 'hold')), talk);
+  say(ST.rep ? 'Same side, hold '+(ST.rep+1)+' of '+stReps(ST.list[ST.i]) : st.n+' · '+len+(side?' ·'+side:'')+' — '+st.cue, true, own ? 'st:'+ST.list[ST.i] : (ST.side ? 'switch' : (st.dyn ? 'next' : 'hold')), talk);
 }
 function stretchTick(reset){
   if(ST.timer){ clearInterval(ST.timer); ST.timer=null; }
@@ -5425,9 +5445,10 @@ function stretchTick(reset){
 function stretchAdvance(){
   const st = stretchCur();
   try{ beep(); }catch(e){}
-  if(st.sides && ST.side===0){ ST.side=1; }
+  if(ST.rep+1 < stReps(ST.list[ST.i])){ ST.rep++; }
+  else if(st.sides && ST.side===0){ ST.side=1; ST.rep=0; }
   else {
-    ST.i += 1; ST.side=0;
+    ST.i += 1; ST.side=0; ST.rep=0;
     if(ST.i >= ST.list.length){ stretchFinish(); return; }
   }
   stretchBegin();
@@ -5464,9 +5485,9 @@ function rStretch(){
       '<button class="btn small ghost" data-a="st-skip">Skip ›</button></div>'+
     '<div class="stprog">'+prog+'</div>'+
     '<div class="stfig">'+figSVG(ST.list[ST.i],{})+'</div>'+
-    (ST.prep ? '<div class="stready">Get into position</div>' : '')+
+    (ST.prep ? '<div class="stready">'+(ST.rep?'Ease off, then back in':'Get into position')+'</div>' : '')+
     '<div class="stclock'+(ST.prep?' prep':(ST.left<=5?' warn':''))+'" id="st-clock">'+ST.left+'</div>'+
-    (ST.prep ? '<div class="stside"><b>Starting in a moment</b> · then '+holdTxt(ST.list[ST.i],ST.kind)+(st.dyn?' moving':' hold')+(st.sides?(ST.side?' · second side':' · first side'):'')+'</div>' : '<div class="stside">'+(st.sides? (ST.side? '<b>Second side</b>':'<b>First side</b>')+' · '+holdTxt(ST.list[ST.i],ST.kind)+' each' : (st.dyn? 'keep moving · ':'')+holdTxt(ST.list[ST.i],ST.kind)+(st.dyn?'':' hold'))+'</div>')+
+    (P.id==='forge' && st.sides ? stSideBow(st) : ST.prep ? '<div class="stside"><b>Starting in a moment</b> · then '+holdTxt(ST.list[ST.i],ST.kind)+(st.dyn?' moving':' hold')+(st.sides?(ST.side?' · second side':' · first side'):'')+'</div>' : '<div class="stside">'+(st.sides? (ST.side? '<b>Second side</b>':'<b>First side</b>')+' · '+holdTxt(ST.list[ST.i],ST.kind)+' each' : (st.dyn? 'keep moving · ':'')+holdTxt(ST.list[ST.i],ST.kind)+(st.dyn?'':' hold'))+'</div>')+
     '<div class="disp h2 mt14" style="text-align:center">'+esc(st.n)+'</div>'+
     '<div class="mmmini">'+muscleMapSVG({primary:musRegions(st.area.slice(0,1)), secondary:musRegions(st.area.slice(1))})+'</div>'+
     '<div class="stchips" style="justify-content:center">'+st.area.map(a=>'<span class="chip dimc">'+esc(a)+'</span>').join('')+'</div>'+
@@ -5513,13 +5534,13 @@ function togetherCard(t, sug){
   let body;
   if(P.id==='forge'){
     body = kind==='lift'
-      ? '<div class="tgrow"><span class="tgwho">You</span><span>'+esc(DAY_META[type].name)+'</span></div><div class="tgrow"><span class="tgwho">'+esc(pname)+'</span><span>'+esc(other.dayMeta[type].name)+'</span></div><div class="fine mt6">Same kind of day for both of you. Start together. Yours is shorter.</div>'
+      ? '<div class="tgrow"><span class="tgwho">You</span><span>'+esc(DAY_META[type].name)+'</span></div><div class="tgrow"><span class="tgwho">'+esc(pname)+'</span><span>'+esc(other.dayMeta[type].name)+'</span></div><div class="fine mt6">Same kind of day for both of you. Start together.</div>'
       : kind==='range' ? '<div class="fine">Range day for you. An easy day for '+esc(pname)+': a run, a walk or rest.</div>'
       : '<div class="fine">Rest day for both of you. A walk together counts.</div>';
   } else if(kind==='lift'){
     body = '<div class="tgrow"><span class="tgwho">You</span><span>'+esc(DAY_META[type].name)+'</span></div>'+
            '<div class="tgrow"><span class="tgwho">'+esc(pname)+'</span><span>'+esc(other.dayMeta[type].name)+'</span></div>'+
-           '<div class="fine mt6">Same warm-up and cool-down for both of you. Do those side by side, then each run your own lift.</div>';
+           '<div class="fine mt6">Same kind of day for both of you. Start together, then each do your own plan.</div>';
   } else if(kind==='cardio'){
     body = '<div class="fine">Cardio day for both of you. Run, walk with the stroller, or ride. Same runner&#8217;s cool-down after.</div>';
   } else {
@@ -5534,7 +5555,7 @@ function rChoose(){
       '<div class="sub mt6">'+esc(pr.pitch)+'</div>'+
       '<div class="fine mt10">'+(id==='forger'
         ? 'Glute and core focused lifting four days a week, single-leg balance work, bone-loading jumps, a postpartum-safe core progression, and a running coach that actually talks to you.'
-        : 'Eight weeks of 20 minute home days, full draw holds and range trips for a 65 lb compound bow, with knee, hip and elbow work every day.')+'</div></button>'; };
+        : 'Eight weeks of home days, full draw holds and range trips for a 65 lb compound bow, with knee, hip and elbow work every day.')+'</div></button>'; };
   return '<div style="padding-top:28px">'+
     '<div class="klabel" style="text-align:center">Who’s training?</div>'+
     '<div class="disp h1 mt6" style="text-align:center">Pick your program</div>'+
@@ -5544,16 +5565,16 @@ function rChoose(){
 function rStretchLib(){
   const row = id => { const st=STRETCHDB[id]; return '<button class="strow" data-a="st-one" data-id="'+id+'">'+
     '<span class="stth">'+figSVG(id,{mode:'still',end:1})+'</span>'+
-    '<span class="stm"><b>'+esc(st.n)+'</b><span>'+esc(st.area.join(' · '))+' · '+st.hold+' s'+(st.sides?' each side':'')+'</span></span>'+
+    '<span class="stm"><b>'+esc(st.n)+'</b><span>'+esc(st.area.join(' · '))+' · '+(stReps(id)>1?stReps(id)+' × '+holdFor(id):st.hold)+' s'+(st.sides?' each side':'')+'</span></span>'+
     '<span class="lr-chev">▶</span></button>'; };
   return '<div class="row mb10"><button class="btn small ghost" data-a="nav" data-v="program">&#8249; Program</button></div>'+
     '<div class="pagehead"><div><div class="klabel">Mobility</div><div class="disp h1">Stretches</div></div></div>'+
     '<div class="card acc flat"><div class="klabel acc">How this works</div>'+
-      '<div class="fine mt6" style="color:var(--text)">Warm-ups are dynamic and already built into every session. These are the static holds for afterwards: 30 s a side while the muscle is warm, breathing slowly, never bouncing. Each exercise in the app lists which of these it tightens, and the cool-down after a workout is built from that.</div></div>'+
+      '<div class="fine mt6" style="color:var(--text)">Warm-ups are dynamic and already built into every session. These are the static holds for afterwards: '+(P.id==='forge'?'three 15 second holds on a side, then the other,':'30 s a side')+' while the muscle is warm, breathing slowly, never bouncing. Each exercise in the app lists which of these it tightens, and the cool-down after a workout is built from that.</div></div>'+
     '<div class="grid2 mt12">'+
       '<button class="btn primary" data-a="stretch-reset">Everyday mobility reset</button>'+
       '<button class="btn" data-a="stretch-run">Runner&#8217;s cool-down</button></div>'+
-    '<div class="card mt12"><span class="klabel">Library</span>'+ST_ORDER.map(row).join('')+'</div>'+
+    '<div class="card mt12"><span class="klabel">Library</span>'+ST_ORDER.map(mySt).map(row).join('')+'</div>'+
     '<div style="height:16px"></div>';
 }
 
@@ -5574,7 +5595,9 @@ document.addEventListener('click', function(e){
     case 'stretch-run':  stretchStart(RUN_COOLDOWN, 'Runner\u2019s cool-down', UI.view, 'run'); break;
     case 'stretch-day':  { const k=b.dataset.k; stretchStart(cooldownFor(k), 'Cool-down', UI.view, 'cooldown'); break; }
     case 'st-stop':      stretchStop(); break;
-    case 'st-skip': case 'st-next': if(ST.list.length){ shutUp(); ST.left=0; ST.prep=false; stretchAdvance(); } break;
+    case 'st-skip': ST.rep=9;   // skip the rest of this side
+    /* falls through */
+    case 'st-next': if(ST.list.length){ shutUp(); ST.left=0; ST.prep=false; stretchAdvance(); } break;
     case 'st-go':        shutUp(); stretchGo(); break;
     case 'st-more':      ST.left+=10; render(true); break;
     case 'st-add':       ST.left+=15; render(true); break;
@@ -5742,7 +5765,7 @@ function speechOK(){ return SPEECH.ok; }
    audio file made ahead of time in each voice (open-source Kokoro voices,
    Apache 2.0), stored next to the app and kept on the phone after first use. */
 const VPACKS = {bella:{name:'Voice 2', desc:'Woman, bright'}, fenrir:{name:'Voice 5', desc:'Man, deep'}};
-const VMAN = new Set(/*VMAN*/["00500da8","005567fd","009dc086","019a6e8c","01a53a61","02d36169","0309c912","037caabf","0461ae9b","046f4d15","04abf0de","04f891ab","050f4154","05182cbe","052cb7e1","05760adf","058be3b5","05dd11dd","065ad7e5","06cf445b","0757234b","07cbd892","07cc2b2a","0833cf43","08e30642","092b07ee","0996c4ad","0a05bafc","0a278739","0af9e09c","0ba64c7d","0bd4f5b5","0ce65c3a","0d6ea810","0de95da8","0defe2be","0e2c0ddc","106fc82d","1174fac4","121b43c9","122df3f6","124d80a1","129857b9","12de9410","1338ac14","13547bbf","13d2f3a7","1422e226","143e361d","144f5d2c","145124c3","14540b75","146079bd","14d592d3","150ab8e9","15170ee4","1538e192","1546ef2f","160baa84","16266f55","16d8d43f","16f61450","175eb228","1769b956","176ecc61","18ae6c91","19581649","19d1cb03","1a5030ec","1a956a35","1b3ad663","1b814c8a","1d0a4226","1d314328","1dbdff54","1df8065c","1e094865","1eac703a","1f379611","1f7582fc","1f7a288e","1f92889d","1f96bba7","20308dfc","20518fd3","20d81732","212d7a69","2178ea48","225f9b97","22e8722f","2351d337","23533c73","23617417","23c9d786","24c87b02","24e27328","251c6d1d","2525d722","262c64eb","26825c9e","26a8c9ac","26b65851","270d3d1e","276c507e","288ee9bb","2a4281a2","2ab6c5c2","2ab8ca4b","2b4919b8","2ce93813","2db3e23c","2e732984","2e972e67","2f19016a","2f26bdd5","2f69f5a5","2f70b9e7","2f85671a","2f8bb9aa","2fa1af1c","2fa5f5a6","2ff6e56d","318a02c1","3229d489","32670a34","32c47d2a","32f83c89","331729c5","336f1d35","34a05160","34c15228","34d2067e","3583acfe","35ef9c42","3612e93d","36679d36","3688ad13","36be95b9","373c4386","37488dbb","375502ab","3772de34","37f5501d","384bc765","38c77bcb","38ee34df","39abf78e","3a37b04f","3a47f3e8","3a83d299","3a9ce2f2","3b81dd05","3c66a2c5","3d7b9750","3e082f09","3f2982e7","401efd28","4030332b","4041c7cc","4054f0cd","4066483b","407c5edf","40e82a3b","41475742","4161a228","41a3814e","42a27b07","432611cd","434b2ec3","443bc547","445c9b82","4482129c","44dc65ba","44e5feea","4504a5da","4568db80","45cf2471","45e06940","45e716b7","46dfcffa","47174632","474b232a","484698c3","48838613","49c62b29","4a2f2dc6","4af9eccf","4b4c0d73","4bdc7fc1","4dc4e584","4e2eef3d","4f5193fc","4f57fe09","4f9747f9","529cdc9c","5341604e","53f0a72a","54131cb4","541b1163","541ec73e","5436d9b2","5441369a","54574c3e","54880518","54a946a1","54d00049","551dd984","55598f5d","56f46d4a","578439e9","57ebf100","58131918","589c4007","58bd1f6c","58bf6750","58dcd132","58f7fe53","594ae614","59e5c031","5a4416fe","5a5b2c0a","5a73fa57","5a822305","5aeeeb6a","5b7a7a33","5d5231f4","5dd9b967","5de91794","5f2565d7","5fbf898f","602da8f6","6071188e","60909aef","60c16249","6182a3c3","6220ea2c","63374a36","633aea91","641b68c4","64512246","64e9c7cc","655ec8f3","66198c19","665a697e","6779abf7","677e5dc6","67d2935d","686b1eb4","68914e29","699963e2","69e781fd","69fa4fc6","6ad2d0f8","6b060276","6b26340b","6bea33de","6c1e42ba","6c375e90","6c6cb124","6cb0a928","6cd94cb4","6cf077df","6d6aa138","6dc2feb4","6e70ec6f","6e81f40a","6eb45520","6ee4cae9","6f619219","6fd63958","705b90d1","7070fc71","70b58e3b","70dde21a","70f53f76","71c86a0e","71d09be6","72c41a91","72e6c0d7","72f52107","72f88406","7312c45f","7316b74c","7320ab2d","73702072","7370b08c","7409db3b","748c4898","749863b1","74b024a4","74b51bd3","74f40753","751870e0","75327fd1","7649ac87","766c95bf","77af659f","77f11bf5","77f6408f","78034164","781494e6","78bcb11b","78e5e49e","78f4ea63","79960376","79b4b9f0","7a1d03ea","7a9a2d1c","7ac5fcb5","7ad776b6","7b3b10fb","7b5b650a","7bce6f39","7bdadfe9","7be0d41c","7bed6b8e","7c35205c","7cc75113","7cf4340e","7d0bf564","7d9e15b6","7e11707a","7e1bf3ff","7e224aab","7eeb927b","7ef13fef","7ef25c84","7f491a9b","7f5fbd69","7f7bf48f","80e6dab8","816b600c","8175bf8a","8228171a","82b197fc","834e8363","8355038b","83d0f306","83e3263b","83f78792","841095fa","8501cc34","852b5af2","8546f653","8583378f","8596dd32","868d4b77","8842ec8d","888603c3","88de44ac","89047346","891d7587","895f18c9","897b2596","898e2869","8a08a218","8a6d3d5b","8a8377c6","8ab709fc","8b1ac0f5","8b6fe763","8c280a9f","8d605fa8","8e3b4992","8e704251","8eb30b77","8ed2148c","8ef6edf1","8efef720","8f036d47","8f59c769","8ff53680","900b9397","90796b33","90d4580c","91517c07","915fb5be","926d87ce","936a4e5d","93766ae4","941f96c3","9475020a","947d3a6e","951fb054","953e87cd","957f7809","959b4cc4","95ccdaae","95e76b9b","96c80461","96ce0464","96fdba5a","9733b9fb","9749b7d2","975294a6","97ac128a","986d0b65","987d969a","98b4aa68","990a7285","9918990c","9920eece","9a3c4f47","9a8b3947","9ac663d0","9b220646","9b23d9a2","9b42c0c3","9b46be0b","9b619b76","9bda0f2f","9c30394a","9c9811af","9cb20e09","9dedec05","9e160bbb","9e5726b8","9e6f62b4","9e72b7bb","9e73a277","9ee9bb54","9f7a4d21","a11e2ff0","a1294624","a197d0b8","a1bcbddf","a1f4cb10","a1f8c94d","a271eef1","a285da8b","a2c2b37f","a3a5e30b","a3de99fc","a45feb3c","a4c3854c","a4c6ff66","a4e5d45a","a4fe858e","a5558a16","a562e939","a56defa2","a57e9c10","a65446e8","a690060c","a6a95822","a709afc2","a75ac671","a79f671e","a7f5316f","a8048cb5","a844dd53","a878b13f","a9023a92","a90d8f82","a9dd01ef","a9e4d314","aa60e5cc","aaac3fb7","aae237b0","ab2f81f7","ac36b26f","ac5c30ed","ace73f85","ad264f25","ad5585ca","ade90ec9","ae05aea6","ae1ca82f","ae44bf2e","aeb44395","af7094f1","af827a56","afcca2ab","b06cc97f","b0db7cf5","b0f67276","b165dbe8","b1b69e25","b1c1568e","b24a1fc8","b292f559","b3034089","b3107a76","b359a600","b3a47f1a","b3d672f4","b4320250","b44eb4b1","b4a4d25f","b60e95b4","b61a7709","b63dcfb6","b6c1ccab","b6dd685c","b7e231f0","b8e07ecf","b9207438","b982e713","ba0502d9","ba2719ef","ba39b80f","bac9c57e","bad134d6","bb729b55","bba0fe0b","bbb0d507","bbc6f2c7","bbf6738c","bc49f512","bcab5610","bd01f454","bd053184","bd7fed9b","bd93ede1","bd9f664d","be248829","be561fea","bec22206","bec31193","bedbb2a2","bf5eea0d","bf71f437","bfad1fdd","c0018fb6","c0094c6c","c0d2fdd7","c10de0ba","c1aece63","c2c894c1","c302386a","c302eee6","c4e78851","c5a55415","c5d13fab","c61eaf8c","c6a597b4","c6b2b8d3","c6bc6bf8","c6ef9f59","c7349b49","c7821c12","c7e9e077","c86da424","c8ceae3e","c97bdc20","c99653d0","c9ebd26e","ca3007ab","caa25e14","caba9a2a","cae42d22","cb1dc766","cb4a1d7f","cb4a4651","cb92aefc","cc0dcf5c","cc8d8ad3","cce36acb","cdffc1c5","ceeac39a","cef8746e","cf4e2d16","cf74ecee","d0c7b537","d2474fc1","d24c5a75","d28409f4","d289ad17","d28b687f","d28bd037","d2bade61","d2ddbf4f","d33ab3fa","d356aa09","d3bc3ab5","d40938ac","d43fbef0","d4a4f94b","d4fa8470","d6154aa5","d62687de","d64816e9","d66c8c20","d7de98cf","d7f82e17","d8519ece","d91bf3f4","d9bb6804","d9cba173","da16db62","da6236b8","dac14296","dae84477","dbc7337f","dbfce4b3","dd4da477","dd58a949","ddd78196","de332cb9","de764bcb","decd49fc","df62c661","df65791b","dfebb5c5","e0b43629","e2096658","e21ee631","e25e2853","e281652e","e2a854b5","e32e2d0b","e4432de8","e51a1c98","e5428965","e569ba56","e5baefef","e5e112d3","e651a100","e684d899","e69d95ff","e6fdc818","e7563668","e778ccaf","e798474a","e82b2ed2","e8b31d95","e8bc4689","e8f21c59","e96d5d20","ea2de072","ea3dff68","ea77477a","eac8a67d","ead7b92c","eaf1b68f","eb42b6cd","eba3512d","ebdbb540","ebde4eb3","ec0c9a3b","ec16e691","eccadb94","ed74e703","ed87f7c4","edc45c0c","edd6ba00","ee067ee1","efe7e6de","f036d0c9","f076295b","f134a5b6","f1cb59cb","f252dd1a","f28d11d2","f2901c45","f2b07eba","f2b0825a","f2fa345e","f3c19e3d","f3c68186","f3f289c1","f41dd0e4","f4230944","f438b863","f4d39360","f4f19c1c","f513c57d","f530b811","f5352bb4","f53cefaf","f58b27ce","f61732bb","f620d94c","f639c540","f640cd8f","f75f42c4","f8375cb2","f87dad6c","f892d481","f8cfc3b5","f933b24a","f9809527","f9e04498","fac0f717","fb1595db","fbaee936","fc211d7a","fc21f037","fc33113e","fc8be4de","fca1b837","fd20dcb2","fe637742","ffec4874"]);
+const VMAN = new Set(/*VMAN*/["00346a12","004bba41","00500da8","005567fd","005d6d4d","009dc086","019a6e8c","01a53a61","0309c912","037caabf","0461ae9b","046f4d15","04abf0de","04f891ab","050f4154","05182cbe","052cb7e1","05760adf","058be3b5","05dd11dd","065ad7e5","06cf445b","07655324","07cbd892","07cc2b2a","0833cf43","08e30642","092b07ee","0996c4ad","0a05bafc","0af9e09c","0ba64c7d","0bd4f5b5","0ce65c3a","0d6ea810","0de95da8","0defe2be","0e0266b6","0e2c0ddc","0e92e6ec","106fc82d","10ac11f0","1174fac4","122df3f6","124d80a1","1252ec31","129857b9","12de9410","1338ac14","13547bbf","13c7741c","13d2f3a7","1422e226","143e361d","144f5d2c","145124c3","14540b75","146079bd","14d592d3","150ab8e9","15170ee4","1538e192","1546ef2f","160baa84","16266f55","16d8d43f","16f61450","175eb228","1769b956","176ecc61","18ae6c91","19581649","19d1cb03","1a5030ec","1a956a35","1b3ad663","1b814c8a","1d0a4226","1dbdff54","1df8065c","1e094865","1eac703a","1f379611","1f7582fc","1f7a288e","1f92889d","1f96bba7","20308dfc","20518fd3","20d81732","212d7a69","2145f728","2178ea48","225f9b97","22e8722f","2351d337","23533c73","23617417","23c9d786","24c87b02","24e27328","251c6d1d","2525d722","262c64eb","26825c9e","26a8c9ac","26b65851","270d3d1e","276c507e","288ee9bb","2ab6c5c2","2ab8ca4b","2b4919b8","2ce93813","2db3e23c","2e732984","2f19016a","2f26bdd5","2f69f5a5","2f70b9e7","2f85671a","2fa1af1c","2fa5f5a6","2ff6e56d","318a02c1","3229d489","32670a34","327f5c6e","32c47d2a","32f83c89","331729c5","336f1d35","340072b5","34a05160","34c15228","34d2067e","3583acfe","35ef9c42","365389af","36679d36","3688ad13","36be95b9","373c4386","37488dbb","375502ab","3772de34","37f5501d","384bc765","38c77bcb","38ee34df","39abf78e","3a37b04f","3a47f3e8","3a9ce2f2","3b673bd3","3b81dd05","3c66a2c5","3d7b9750","3e082f09","3e4a53e0","3f2982e7","3ff39b1c","401efd28","4030332b","4041c7cc","4066483b","407c5edf","40e82a3b","41475742","4161a228","41a3814e","432611cd","434b2ec3","443bc547","445c9b82","4482129c","44dc65ba","44e5feea","4504a5da","452b5746","4568db80","45e06940","45e716b7","46dfcffa","47174632","474b232a","484698c3","48838613","49c62b29","4a2f2dc6","4af9eccf","4b4c0d73","4bdc7fc1","4dc4e584","4e2eef3d","4e570c99","4f5193fc","4f9747f9","50ea503c","529cdc9c","5341604e","53f0a72a","54131cb4","541b1163","541ec73e","5436d9b2","5441369a","54574c3e","54880518","54a946a1","54d00049","551dd984","55598f5d","56035ffe","56f46d4a","575075ac","578439e9","57ebf100","58131918","589c4007","58bd1f6c","58bf6750","58dcd132","58f7fe53","594ae614","59e5c031","5a4416fe","5a5b2c0a","5a73fa57","5a822305","5aeeeb6a","5af5ecbc","5b7a7a33","5d5231f4","5dd9b967","5de91794","5f2565d7","5fbf898f","602da8f6","6071188e","60909aef","60c16249","6182a3c3","6220ea2c","63374a36","633aea91","641b68c4","64512246","64e9c7cc","64ebe6fa","655ec8f3","65985ec6","66189fd6","66198c19","665a697e","66f16326","676ba378","6779abf7","677e5dc6","67d2935d","67dd1a82","686b1eb4","68914e29","699963e2","69e781fd","69fa4fc6","6a61e244","6ad2d0f8","6b060276","6b26340b","6bea33de","6c0823a4","6c1e42ba","6c375e90","6c6cb124","6cb0a928","6cd94cb4","6cf077df","6d6aa138","6dc2feb4","6e70ec6f","6e81f40a","6eb45520","6ee4cae9","6f2bd1e4","6f619219","6fd63958","705b90d1","7070fc71","70dde21a","70f53f76","71c86a0e","71d09be6","72c41a91","72e6c0d7","72f52107","72f88406","7312c45f","7316b74c","7320ab2d","73702072","7370b08c","7409db3b","748c4898","749863b1","74b024a4","74b51bd3","74f40753","751870e0","75327fd1","7649ac87","766c95bf","77af659f","77f11bf5","77f6408f","78034164","78bcb11b","78e5e49e","79960376","79b4b9f0","7a1d03ea","7a9a2d1c","7ac5fcb5","7ad776b6","7ade0c9e","7b3b10fb","7b5b650a","7bce6f39","7bdadfe9","7be0d41c","7c35205c","7cf4340e","7d0bf564","7d9e15b6","7e11707a","7e1bf3ff","7eeb927b","7ef13fef","7ef25c84","7f491a9b","7f5fbd69","7f7bf48f","80e6dab8","816b600c","8175bf8a","8228171a","82b197fc","834e8363","8355038b","83d0f306","83d55067","83e3263b","83f78792","841095fa","8501cc34","852b5af2","8546f653","8583378f","8596dd32","868d4b77","8842ec8d","888603c3","88de44ac","89047346","891d7587","895f18c9","897b2596","898e2869","8a08a218","8a6d3d5b","8a8377c6","8ab709fc","8b060e64","8b1ac0f5","8b6fe763","8c280a9f","8d605fa8","8e09bab7","8e3b4992","8e704251","8eb30b77","8ed2148c","8ef6edf1","8efef720","8f036d47","8ff53680","900b9397","90796b33","90d4580c","91517c07","915fb5be","926d87ce","936a4e5d","93766ae4","939b44ea","941f96c3","9475020a","947d3a6e","953e87cd","957f7809","959b4cc4","95ccdaae","95e76b9b","96c80461","96ce0464","96fdba5a","9733b9fb","9749b7d2","975294a6","97ac128a","986d0b65","98b4aa68","990a7285","9918990c","9920eece","9a8b3947","9ac663d0","9b220646","9b23d9a2","9b42c0c3","9b46be0b","9b619b76","9bda0f2f","9c30394a","9c9811af","9cb20e09","9dedec05","9e160bbb","9e5726b8","9e6f62b4","9e72b7bb","9ee9bb54","9f7a4d21","a02e7702","a11e2ff0","a1294624","a197d0b8","a1bcbddf","a1f4cb10","a1f8c94d","a271eef1","a285da8b","a2c2b37f","a3a5e30b","a3d1675b","a3de99fc","a45feb3c","a49214ce","a4c3854c","a4c6ff66","a4e5d45a","a4fe858e","a5558a16","a562e939","a56defa2","a57e9c10","a65446e8","a6a7a873","a6a95822","a709afc2","a75ac671","a79f671e","a7f5316f","a8048cb5","a844dd53","a878b13f","a9023a92","a90d8f82","a9dd01ef","a9e4d314","aa60e5cc","aaac3fb7","aae237b0","aae823d5","ab2f81f7","ac36b26f","ac5c30ed","ace73f85","ad264f25","ad5585ca","ade90ec9","ae05aea6","ae1ca82f","ae44bf2e","aeb44395","af7094f1","af827a56","afcca2ab","b06cc97f","b0db7cf5","b0f67276","b165dbe8","b1b69e25","b1c1568e","b24a1fc8","b292f559","b3034089","b3107a76","b359a600","b3a47f1a","b3d672f4","b4320250","b44eb4b1","b4a4d25f","b5808981","b60e95b4","b61a7709","b63dcfb6","b6c1ccab","b8ad03a8","b8e07ecf","b9207438","b982e713","ba0502d9","ba196104","ba2719ef","ba39b80f","bac9c57e","bad134d6","bb729b55","bba0fe0b","bbb0d507","bbf6738c","bc49f512","bc4c4914","bcab5610","bd01f454","bd053184","bd7fed9b","bd93ede1","bd9f664d","be248829","be561fea","bec22206","bec31193","bedbb2a2","bf5eea0d","bf71f437","bfad1fdd","c0018fb6","c0094c6c","c10de0ba","c1aece63","c2c894c1","c302386a","c302eee6","c4e78851","c5a55415","c5d13fab","c61eaf8c","c6a597b4","c6b2b8d3","c6bc6bf8","c6ef9f59","c7349b49","c7821c12","c86da424","c8ceae3e","c97bdc20","c99653d0","c9ebd26e","ca3007ab","caa25e14","caba9a2a","cae42d22","cb1dc766","cb4a1d7f","cb4a4651","cb92aefc","cc0dcf5c","cc8d8ad3","cce36acb","cdffc1c5","ceeac39a","cef8746e","cf4e2d16","cf74ecee","cfc00741","d0c7b537","d1208377","d20d15bb","d2474fc1","d24c5a75","d28409f4","d289ad17","d28b687f","d28bd037","d2bade61","d2ddbf4f","d33ab3fa","d356aa09","d3bc3ab5","d43fbef0","d4a4f94b","d4fa8470","d5b01114","d6154aa5","d62687de","d64816e9","d66c8c20","d7de98cf","d7f82e17","d8519ece","d91bf3f4","d97483c0","d9bb6804","d9cba173","da16db62","da6236b8","dac14296","dae84477","dbc7337f","dbfce4b3","dd58a949","ddd78196","de332cb9","decd49fc","df62c661","dfebb5c5","e0b43629","e1d0f17e","e2096658","e21ee631","e25e2853","e281652e","e2a854b5","e32e2d0b","e4432de8","e51a1c98","e5428965","e569ba56","e5baefef","e5e112d3","e651a100","e684d899","e69d95ff","e6fdc818","e7410eb2","e7563668","e778ccaf","e798474a","e82b2ed2","e8b31d95","e8bc4689","e8f21c59","e96d5d20","ea2de072","ea3dff68","ea77477a","eac8a67d","ead7b92c","eaf1b68f","eb42b6cd","eba3512d","ebde4eb3","ec0c9a3b","ec16e691","ed74e703","ed87f7c4","edc45c0c","edd6ba00","ee067ee1","efe7e6de","f036d0c9","f076295b","f134a5b6","f1cb59cb","f252dd1a","f28d11d2","f2901c45","f2b07eba","f2b0825a","f2fa345e","f3c19e3d","f3c68186","f3f289c1","f41dd0e4","f4230944","f438b863","f4d39360","f4f19c1c","f513c57d","f530b811","f5352bb4","f53cefaf","f58b27ce","f61732bb","f620d94c","f639c540","f640cd8f","f6786eb6","f75f42c4","f81506f8","f8375cb2","f87dad6c","f892d481","f8cfc3b5","f933b24a","f9e04498","fb1595db","fbaee936","fc211d7a","fc21f037","fc33113e","fc8be4de","fca1b837","fd20dcb2","fe637742","fe7348cc","ffec4874"]);
 const ONES_W = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
 const TENS_W = ['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
 function nword(n){ n=Math.round(n); if(n<0) n=0; if(n<20) return ONES_W[n]; if(n<100) return TENS_W[Math.floor(n/10)]+(n%10?' '+ONES_W[n%10]:''); return String(n); }
@@ -5756,6 +5779,11 @@ function vhash(t){ let h=0x811c9dc5; const x=vnorm(t); for(let i=0;i<x.length;i+
 const VSEG = {
   get tail(){ return P.id==='forge' ? 'Three seconds down on every rep. Stop with two or three good reps left.' : 'Three seconds down on every rep, and take the last set to failure. Let\u2019s go.'; },
   tailHold: 'Stay still and keep breathing.',
+  again: 'Ease off, then back in. Same side.',
+  oneMoreSide: 'One more on this side.',
+  lastSide: 'Last one on this side. Clean reps only.',
+  sideFirst(id, s){ return sideName(id, s)+' first.'; },
+  sideNow(id, s){ return 'Switch. '+sideName(id, s)+' now.'; },
   get last(){ return P.id==='forge' ? 'Last set. Clean reps only. Stop before your form slips.' : 'Last set. As many clean reps as you can. Do not stop early.'; },
   nextName(id){ return 'Next, '+EXDB[id].n+'.'; },
   careful: 'Run-ready check isn\u2019t finished. Keep it easy, stop at any symptom.',
@@ -5765,13 +5793,15 @@ const VSEG = {
     return ['Alright. Today is '+nm+'.', f, 'We start with the warm-up. Tap play on the first move when you\u2019re ready.'].filter(Boolean); },
   exBody(id){ const E=EXDB[id]; return (E.n+'. '+firstSentence(E.setup)+' '+(E.cues&&E.cues[0]||'')+' '+(E.breath?firstSentence(E.breath):'')).replace(/\s+/g,' ').trim(); },
   work(sets, lo, hi, side, time){ const r = lo===hi ? nword(lo) : nword(lo)+' to '+nword(hi);
-    return time ? capw(nword(sets))+(sets===1?' round':' rounds')+'. Hold '+r+' seconds'+(side?' each side':'')+'.' : capw(nword(sets))+(sets===1?' set of ':' sets of ')+r+(side?' each side':'')+'.'; },
-  workFor(ex){ return VSEG.work(ex.targetSets, ex.lo, ex.hi, ex.side, loadOf(ex.exerciseId)==='time'); },
+    return time && P.id==='forge' ? capw(nword(sets))+(sets===1?' hold':' holds')+' of '+r+' seconds'+(side?' each side':'')+'.' : time ? capw(nword(sets))+(sets===1?' round':' rounds')+'. Hold '+r+' seconds'+(side?' each side':'')+'.' : capw(nword(sets))+(sets===1?' set of ':' sets of ')+r+(side?' each side':'')+'.'; },
+  workFor(ex){ return VSEG.work(ex.per||ex.targetSets, ex.lo, ex.hi, ex.side, loadOf(ex.exerciseId)==='time'); },
   rest(n){ return 'Rest '+durWords(n)+'.'; },
   setOf(n, m){ return 'Set '+nword(n)+' of '+nword(m)+'.'; },
   exCue(E, n){ const c=E.cues||[]; return c.length>2 ? c[1 + ((Math.max(2,n)-2) % 2)] : (c[1]||c[0]||''); },
   stBody(id){ const st=STRETCHDB[id]; return (st.n+'. '+(st.how&&st.how[0]||'')+' '+(st.how&&st.how[1]||'')).replace(/\s+/g,' ').trim(); },
   holdTail(id, kind){ const st=STRETCHDB[id], h=holdFor(id, kind);
+    if(stReps(id)>1) return 'Hold it '+nword(stReps(id))+' times on this side, '+durWords(h)+' each, then switch.';
+    if(P.id==='forge' && st.dyn && st.sides) return 'At least three on this side, then switch.';
     return st.dyn ? 'Keep it moving for '+durWords(h)+'.' : 'Hold it for '+durWords(h)+(st.sides?' each side':'')+', and breathe slow.'; },
   phase(nx){ const v = nx.t==='hard' ? 'Pick it up. ' : nx.t==='easy' ? 'Ease off. ' : nx.t==='cool' ? 'Cool down. ' : '';
     return v+capw(nx.l)+' for '+durWords(nx.sec)+'.'; },
@@ -5787,12 +5817,13 @@ function voiceCatalog(){
   if(P.id==='forge'){
     const ov=S.overrides; S.overrides={};
     for(const k of P.liftOrder) for(let wk=1;wk<=8;wk++) for(const sl of weekSlots(k,wk)){ const tm=LOAD[sl.id]==='time';
-      add(VSEG.work(sl.sets, sl.lo, sl.hi, sl.side, tm)); if(sl.sets>1) add(VSEG.work(sl.sets-1, sl.lo, sl.hi, sl.side, tm));
-      if(sl.id==='band_hold'||sl.id==='bow_hold') for(let n=1;n<=2;n++) for(const x of [15,Math.min(15,sl.lo)]) add(VSEG.work(n, x, x, true, true)); }
+      add(VSEG.work(sl.sets, sl.lo, sl.hi, sl.side, tm)); if(tm && sl.kind!=='bow') add(VSEG.work(sl.sets, sl.lo, sl.hi, !sl.side, tm)); }
+    for(const kd in BW.reps) BW.reps[kd].forEach((r,w)=>{ for(const sd of [true,false]) add(VSEG.work((BW.big[kd]?BW.bigSets:BW.smallSets)[w], r[0], r[1], sd, false)); });   // swaps included
     S.overrides=ov;
-    add(VSEG.tailHold); all(Object.values(HSAY)); all(Object.values(P.dayTalk));
+    for(const id of ['db_row','step_down','side_plank','band_hold']) for(const s of [1,2]) all([VSEG.sideFirst(id,s), VSEG.sideNow(id,s), sideName(id,s)+'.']);
+    all([VSEG.tailHold, VSEG.again, VSEG.oneMoreSide, VSEG.lastSide]); all(Object.values(HSAY)); all(Object.values(P.dayTalk));
     for(const id of new Set(Object.values(P.swGroups).flat())) add(VSEG.nextName(id));
-    for(const n of [10,15,20,25,30,35,40,45,50,60]) add(VSEG.rest(n));
+    for(const n of [10,15,20,25,30,35,40,45,50,55,60,75,90]) add(VSEG.rest(n));
   } else
   for(const k in P.program) for(const sl of P.program[k].slots) add(VSEG.work(sl.sets, sl.lo, sl.hi, sl.side, LOAD[sl.id]==='time'));
   all(['First up,','Next up,',VSEG.tail,VSEG.last,'One more set to go.','Rest is up.','That\u2019s all the lifting. Great work.','Finisher next.',
@@ -5863,14 +5894,14 @@ function coachCard(ex, first){
   const E = EXDB[ex.exerciseId]; if(!E) return;
   ex.cardShown = true; S.seen=S.seen||{}; S.seen[ex.exerciseId]=1; save();
   const L = loadOf(ex.exerciseId), side = ex.side ? ' each side' : '';
-  const bowp = P.id==='forge', rg = bowp ? rngTxt(ex.lo,ex.hi) : ex.lo+'–'+ex.hi;
-  const work = L==='time' ? ex.targetSets+' rounds · hold '+rg+' s'+side : ex.targetSets+' sets × '+rg+side;
+  const bowp = P.id==='forge';
+  const work = bowp ? (ex.per||ex.targetSets)+(L==='time'?' holds × ':' sets × ')+rngTxt(ex.lo,ex.hi)+(L==='time'?' s':'')+side : L==='time' ? ex.targetSets+' rounds · hold '+ex.lo+'–'+ex.hi+' s'+side : ex.targetSets+' sets × '+ex.lo+'–'+ex.hi+side;
   openSheet('<div class="klabel acc">'+(bowp?'New move':first?'First up':'How to do it')+'</div>'+
     '<div class="disp h2 mt6">'+esc(E.n)+'</div>'+
     '<div class="row mt6" style="gap:6px;flex-wrap:wrap"><span class="chip accc">'+esc(work)+'</span><span class="chip">Rest '+ex.rest+' s</span>'+(bowp ? (L==='time' ? '' : '<span class="chip">3 s down</span><span class="chip">Stop with '+BOW_WEEKS[((S.active&&S.active.week)||weekNo())-1].left+' good reps left</span>') : '<span class="chip">3 s down</span><span class="chip">Last set to failure</span>')+'</div>'+
     '<div class="figwrap mt10">'+figSVG(ex.exerciseId,{})+'</div>'+
     '<div class="coachtxt mt10"><p><b>Set up:</b> '+esc(E.setup)+'</p>'+
-      '<ol class="helpsteps">'+(E.steps||[]).slice(0,bowp?8:4).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>'+
+      '<ol class="helpsteps">'+(E.steps||[]).slice(0,bowp?8:4).map(t=>'<li>'+esc(stepTxt(t))+'</li>').join('')+'</ol>'+
       (E.cues&&E.cues[0] ? '<p class="mt6"><b>Key cue:</b> '+esc(E.cues[0])+'</p>' : '')+
       (E.breath ? '<p class="mt6"><b>Breathe:</b> '+esc(E.breath)+'</p>' : '')+'</div>'+
     '<button class="btn primary mt14" data-a="sheet-close">Got it</button>'+
@@ -5885,9 +5916,9 @@ function exIntro(ex, first){
   const E = EXDB[ex.exerciseId]; if(!E) return;
   if(VOICE.urls['ex:'+ex.exerciseId]){ shutUp(); playClip('ex:'+ex.exerciseId); showBubble((first?'First up · ':'Next up · ')+E.n); return; }
   const L = loadOf(ex.exerciseId), side = ex.side ? ' each side' : '';
-  const rgw = P.id==='forge' && ex.lo===ex.hi ? ex.lo : ex.lo+' to '+ex.hi;
-  const work = L==='time' ? ex.targetSets+' rounds, hold '+rgw+' seconds'+side : ex.targetSets+' sets of '+rgw+side;
-  const talk = [first?'First up,':'Next up,', VSEG.exBody(ex.exerciseId), VSEG.workFor(ex), P.id==='forge' && L==='time' ? VSEG.tailHold : VSEG.tail];
+  const fg = P.id==='forge';
+  const work = fg ? (ex.per||ex.targetSets)+(L==='time'?' holds of ':' sets of ')+(ex.lo===ex.hi?ex.lo:ex.lo+' to '+ex.hi)+(L==='time'?' seconds':'')+side : L==='time' ? ex.targetSets+' rounds, hold '+ex.lo+' to '+ex.hi+' seconds'+side : ex.targetSets+' sets of '+ex.lo+' to '+ex.hi+side;
+  const talk = [first?'First up,':'Next up,', VSEG.exBody(ex.exerciseId), VSEG.workFor(ex), fg && ex.per ? VSEG.sideFirst(ex.exerciseId, curSide(ex)) : null, fg && L==='time' ? VSEG.tailHold : VSEG.tail];
   say((first?'First up · ':'Next up · ')+E.n+' · '+work, false, null, talk);
   if(P.id==='forge' ? !(S.seen||{})[ex.exerciseId] : (first || !ex.cardShown)) coachCard(ex, true);
 }
@@ -5901,6 +5932,7 @@ function afterSet(ex, idx){
 function restOver(){
   const a = S.active; if(!a || RT.exIdx==null) return;
   const ex = a.exercises[RT.exIdx]; if(!ex || ex.complete) return;
+  if(P.id==='forge'){ restOverBow(ex); return; }
   const E = EXDB[ex.exerciseId], n = workingSets(ex).length+1, last = n>=ex.targetSets;
   const cue = VSEG.exCue(E, n);
   say((last?'Last set':'Set '+n+' of '+ex.targetSets)+' · '+E.n+(last?'':' · '+cue), false, null,
@@ -6060,7 +6092,29 @@ document.addEventListener('change', function(e){ if(e.target && e.target.id==='v
 .joint button{min-height:44px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);font-weight:700;font-size:13px;color:var(--text);padding:4px 6px}
 .joint button.on{border-color:var(--good);color:var(--good)}
 .joint button.on.warn{border-color:var(--warn);color:var(--warn)}
-.pairchip{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:6px 11px;border-radius:99px;font-size:12.5px;font-weight:700;color:var(--accent);background:rgba(255,138,61,.10);border:1px solid rgba(255,138,61,.4)}
+.mvlist .mv{display:flex;align-items:baseline;gap:9px;padding:8px 0;border-bottom:1px solid var(--line);line-height:1.25}
+.mvlist .mv:last-child{border-bottom:0}
+.mvlist .mv i{flex:0 0 13px;font-style:normal;font-size:12px;font-weight:800;color:var(--accent);text-align:center}
+.mvlist .mv b{flex:1;min-width:0;font-size:14.5px;font-weight:700}
+.mvlist .mv span{flex:0 0 auto;font-size:13px;color:var(--dim);white-space:nowrap}
+.sidenow{margin-top:6px;font-size:21px;font-weight:800;line-height:1.2;color:var(--accent)}
+.sdrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.sdbox{min-height:58px;padding:9px 10px;border-radius:13px;border:1px solid var(--line);background:var(--panel2);color:var(--dim);text-align:center}
+.sdbox b{display:block;font-size:14px;font-weight:800;line-height:1.2}
+.sdbox.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--text)}
+.sdbox.full{border-color:var(--good);color:var(--good)}
+.sddots{display:flex;gap:6px;justify-content:center;margin-top:8px}
+.sddots i{width:12px;height:12px;border-radius:50%;border:1px solid var(--line);background:var(--panel)}
+.sddots i.done{background:var(--good);border-color:var(--good)}
+.sddots i.now{background:var(--accent);border-color:var(--accent)}
+.sdsets{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
+.sdsets b{flex:0 0 64px;font-size:12.5px;font-weight:800;color:var(--dim)}
+.sdsets .chip{min-height:34px;border-color:rgba(53,208,127,.45)}
+.htsides{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 6px 0;text-align:center}
+.htsides>div{padding:9px 6px 10px;border-radius:13px;border:1px solid var(--line);color:var(--dim)}
+.htsides>div.on{border-color:var(--accent);color:var(--text)}
+.htsides b{font-size:14px}
+.htsides .htdots{margin-top:8px}
 .bigcount{display:flex;align-items:baseline;gap:8px;justify-content:center;font-variant-numeric:tabular-nums;font-weight:800;font-size:72px;letter-spacing:-.03em;line-height:1;margin:10px 0 12px}
 .bigcount span{font-size:19px;color:var(--dim);letter-spacing:0}
 .cntrow{display:grid;grid-template-columns:.8fr 1fr 1fr 1fr;gap:8px}
@@ -6071,6 +6125,7 @@ document.addEventListener('change', function(e){ if(e.target && e.target.id==='v
 .rgstep .rgt span{display:block;font-size:12.5px;color:var(--dim);line-height:1.42;margin-top:2px}
 .rgck{width:32px;height:32px;flex:0 0 32px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-weight:900;color:var(--good);font-size:15px;padding:0}
 .rgck.on{border-color:var(--good);background:rgba(53,208,127,.14)}
+[data-prof="forge"] .editor>.chip+.btn{margin-top:10px}
 /* hold timer */
 .htwrap{display:flex;flex-direction:column;min-height:calc(100dvh - 60px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))}
 .htring{position:relative;width:min(78vw,330px);margin:18px auto 6px;aspect-ratio:1}
@@ -6098,6 +6153,39 @@ document.addEventListener('change', function(e){ if(e.target && e.target.id==='v
 const SIDED = {db_row:1,side_plank:1,step_down:1,split_squat:1,hip_raise:1,ext_rotation:1,wrist_lower:1,pallof_press:1,hk_press:1,band_hold:1,
   bulgarian_ss:1,walking_lunge:1,sl_glute_bridge:1,sl_rdl:1,dead_bug:1,bird_dog:1,step_up:1,curtsy_lunge:1,glute_kickback:1};
 
+/* ---------- one side at a time ----------
+   A one-sided move does every set on one side before it switches, never fewer than 3.
+   ex.per = sets per side. Each logged set carries sd: 1 for the first side, 2 for the second.
+   Dead bugs, bird dogs and walking lunges trade sides every rep, so they are not in this list. */
+const SIDE_KIND = {db_row:'arm',ext_rotation:'arm',wrist_lower:'arm',hk_press:'arm',step_down:'leg',split_squat:'leg',hip_raise:'leg',
+  bulgarian_ss:'leg',sl_glute_bridge:'leg',sl_rdl:'leg',step_up:'leg',curtsy_lunge:'leg',glute_kickback:'leg',side_plank:'side',pallof_press:'side',band_hold:'bow'};
+const SIDE_NAME = {arm:['Right arm','Left arm'], leg:['Right leg','Left leg'], side:['Right side','Left side'], bow:['Shooting side','Other side']};
+const oneSided = id => !!SIDE_KIND[id];
+const sideName = (id, s) => SIDE_NAME[SIDE_KIND[id]||'side'][s-1];
+const sideShort = (id, s) => sideName(id, s).split(' ')[0];
+function sideN(ex, s){ return workingSets(ex).filter(x=>x.sd===s).length; }
+/* which side the next set belongs to: stay put until this side has all its sets */
+function curSide(ex){
+  if(!ex.per) return 0;
+  const p = ex.sideNow||1, q = 3-p;
+  return sideN(ex,p)<ex.per ? p : sideN(ex,q)<ex.per ? q : p;
+}
+function setsDone(ex){ return ex.per ? sideN(ex,1)>=ex.per && sideN(ex,2)>=ex.per : workingSets(ex).length>=ex.targetSets; }
+function setNo(ex){ const s=curSide(ex); return {s, n:(s ? sideN(ex,s) : workingSets(ex).length)+1, m:ex.per||ex.targetSets}; }
+function moreSets(ex){ if(ex.per){ ex.per++; ex.targetSets=ex.per*2; } else ex.targetSets=Math.max(ex.targetSets, workingSets(ex).length)+1; ex.complete=false; }
+/* the band the logger starts on: the one from last time, or the one the plan calls for */
+function startBand(s){
+  if(loadOf(s.id)!=='band') return undefined;
+  const l=lastSets(s.id), b=l && l.sets[l.sets.length-1].band;
+  return b || (s.wt && /^light/i.test(s.wt[0]) ? 'Light' : 'Medium');
+}
+/* sets written out, split by side when they were logged that way */
+function setsLine(exId, sets, sep){
+  const f = a => a.map(s=>(s.warmup?'w':'')+setShort(exId,s)).join(sep||' · ');
+  if(!sets.some(s=>s.sd)) return f(sets);
+  return [1,2].map(q=>[q, sets.filter(s=>s.sd===q)]).filter(x=>x[1].length).map(([q,a])=>sideShort(exId,q)+' '+f(a)).join(' | ');
+}
+
 /* A calendar week only counts once 3 sessions are logged in it. Miss a week
    and the plan waits, so nobody lands on heavier work they did not earn. */
 function weekSessions(anyDate){
@@ -6123,42 +6211,73 @@ function weekSlots(dayKey, wk){
     let kind = s.kind;
     if(id==='bow_hold') kind='bow'; else if(id==='band_hold') kind='band'; else if(timed) kind='plank';
     else if(kind==='bow' || kind==='band' || kind==='plank') kind='small';
-    const o = {slot:n, id, base:s.id, swapped, kind, pair:s.pair||'', side: swapped ? !!SIDED[id] : !!s.side, comp:false,
-               rest:S.settings.restBow||20, lb: swapped ? 0 : (s.lb||0), wt: swapped ? null : s.wt};
+    const side = swapped ? !!SIDED[id] : !!s.side, st = S.settings, heavy = BW.big[kind] && !side;
+    const o = {slot:n, id, base:s.id, swapped, kind, side, block: side && oneSided(id), comp:false,
+               rest: heavy ? (st.restBig||BW.rest.big) : (st.restSmall||BW.rest.small), lb: swapped ? 0 : (s.lb||0), wt: swapped ? null : s.wt};
     if(kind==='bow'){ o.sets=BW.bow.sets[i]; o.lo=o.hi=BW.bow.sec[i]; o.rest=BW.bow.rest; }
-    else if(kind==='band'){ o.sets=BW.band.sets[i]; o.lo=o.hi=BW.band.sec[i]; }
-    else if(kind==='plank'){ o.sets=BW.mainSets[i]; o.lo=o.hi=BW.plank[i]; }
-    else { const r=BW.reps[kind][i]; o.sets=(BW.big[kind]?BW.mainSets:BW.smallSets)[i]; o.lo=r[0]; o.hi=r[1]; }
+    else if(kind==='band'){ o.sets=BW.band.sets[i]; o.lo=o.hi=BW.band.sec[i]; o.rest=BW.rest.hold; }
+    else if(kind==='plank'){ o.sets=BW.smallSets[i]; o.lo=o.hi=BW.plank[i]; o.rest=BW.rest.hold; }
+    else { const r=BW.reps[kind][i]; o.sets=(BW.big[kind]?BW.bigSets:BW.smallSets)[i]; o.lo=r[0]; o.hi=r[1]; }
     return o;
   });
 }
 const rngTxt = (lo,hi) => lo===hi ? String(lo) : lo+'–'+hi;
 function slotTxt(s){ return s.sets+' × '+rngTxt(s.lo,s.hi)+(loadOf(s.id)==='time'?' s':'')+(s.side?' / side':''); }
 function slotWt(s, wk){ return s.wt ? s.wt[wk<=4?0:1] : 'Pick a weight you control'; }
-function warmSecs(k){ return warmupFor(k).reduce((x,id)=>x+(holdFor(id,'warm')+5)*(STRETCHDB[id].sides?2:1),0); }
-function flowMin(ids){ return Math.max(1, Math.round(ids.reduce((x,id)=>x+(STRETCHDB[id].hold+8)*(STRETCHDB[id].sides?2:1),0)/60)); }
-function coolSecs(k){ return cooldownFor(k).reduce((x,id)=>x+holdFor(id,'cool')*(STRETCHDB[id].sides?2:1)+(STRETCHDB[id].sides?13:8),0); }
+function flowSecs(ids, kind){
+  return ids.reduce((x,id,i)=>{ const st=STRETCHDB[id], n=stReps(id), side=n*holdFor(id,kind)+(n-1)*ST_EASE;
+    return x + 8 + side*(st.sides?2:1) + (st.sides?ST_TURN:0); }, 0);
+}
+function warmSecs(k){ return flowSecs(warmupFor(k),'warm'); }
+function coolSecs(k){ return flowSecs(cooldownFor(k),'cool'); }
+function flowMin(ids){ return Math.max(1, Math.round(flowSecs(ids,'warm')/60)); }
+/* seconds for one move, rests included */
+function slotSecs(sl){
+  const n=sl.sets, sides=sl.block?2:1;
+  if(sl.kind==='bow') return 15+n*(11+sl.lo)+(n-1)*sl.rest;
+  if(sl.kind==='band' || sl.kind==='plank') return 8+sides*(n*sl.lo+(n-1)*BW.rest.hold)+(sides-1)*BW.rest.turn;
+  const set=(sl.lo+sl.hi)/2*(BW.secPerRep[sl.kind]||3.6)*(sl.side&&!sl.block?2:1)+4;
+  return sides*(n*set+(n-1)*sl.rest)+(sides-1)*BW.rest.swap;
+}
 function dayMinutes(k, wk){
-  let s = 0, sets = 0;
-  for(const sl of weekSlots(k, wk)){
-    const sd = sl.side?2:1;
-    if(sl.kind==='bow') s += 15+sl.sets*(9+sl.lo)+(sl.sets-1)*sl.rest;
-    else if(sl.kind==='band') s += 8+sl.sets*sd*(sl.lo+6);
-    else if(sl.kind==='plank'){ s += sl.sets*(sd*sl.lo+6); sets += sl.sets; }
-    else { s += sl.sets*((sl.lo+sl.hi)/2*(BW.secPerRep[sl.kind]||3.6)*sd+(sl.side?4:0)); sets += sl.sets; }
+  const sl=weekSlots(k, wk);
+  return Math.round((warmSecs(k)+coolSecs(k)+sl.reduce((x,s)=>x+slotSecs(s),0)+sl.length*50)/60);   // 50 s to finish resting and set up the next move
+}
+/* the first bow plan ran moves in pairs and logged both sides as one set. Carry a half finished workout over. */
+function upgradeActive(){
+  const a=S.active; if(!a || !Array.isArray(a.exercises)) return;
+  const wk=a.week||weekNo(), sl=weekSlots(a.dayKey, wk);
+  for(const ex of a.exercises){
+    const s=sl.find(x=>x.id===ex.exerciseId), had=workingSets(ex).length;
+    delete ex.pair; delete ex.orig; delete ex.intro; ex.editIdx=null;
+    ex.kind = s ? s.kind : ex.exerciseId==='band_hold' ? 'band' : loadOf(ex.exerciseId)==='time' ? 'plank' : 'small';
+    const n = ex.complete ? Math.max(1,had) : s ? s.sets : Math.max(3, ex.targetSets||0);
+    if(!had && !ex.complete){ const y = s || (ex.kind==='band' ? {lo:BW.band.sec[wk-1], hi:BW.band.sec[wk-1], rest:BW.rest.hold} : null);
+      if(y){ ex.lo=y.lo; ex.hi=y.hi; ex.draft=Object.assign({weight:0,rpe:'',warm:false}, ex.draft, {reps:y.lo}); } }
+    ex.rest = s ? s.rest : ex.kind==='band'||ex.kind==='plank' ? BW.rest.hold : (S.settings.restSmall||BW.rest.small);
+    if(ex.side && oneSided(ex.exerciseId)){
+      ex.per=n; ex.targetSets=n*2;
+      ex.sets=[1,2].map(q=>(ex.sets||[]).map(x=>Object.assign({}, x, {sd:q}))).flat();
+    } else ex.targetSets=n;
   }
-  return Math.round((warmSecs(k)+coolSecs(k)+s+sets*18)/60);
+  if(a.joint==='achy') for(const ex of a.exercises) if(!ex.sets.length) easeDown(ex);
+  a.cool=(a.cool||[]).map(id=>id==='st_chest' && !(a.coolDone||{}).st_chest ? 'st_chest1' : id);
 }
 /* first run of the bow plan on this phone: fresh schedule, history kept */
 function bowMigrate(){
-  if(P.id!=='forge' || S.planV==='bow1') return;
+  if(P.id!=='forge' || S.planV==='bow2') return;
+  if(S.planV==='bow1'){
+    upgradeActive(); S.tipsSeen=false; S.planV='bow2';
+    const c=S.settings.coach; if(c) for(const k in VPACKS) delete c['saved_'+k];   // new coach lines, so offer the download again
+    save(); return;
+  }
   const t = todayS(), mon = monOf(t);
   S.schedule = (S.schedule||[]).filter(x=>x.date<mon);
   S.overrides = {};
   if(S.active && !(S.active.exercises||[]).some(e=>(e.sets||[]).length)) S.active = null;
   S.block = {n:1, from:mon, day0:t, adj:0};
   if(!(S.floats||[]).length) S.floats = [{date:t, v:0.7, dist:10, start:1}];
-  S.tipsSeen = false; S.planV = 'bow1';
+  S.tipsSeen = false; S.planV = 'bow2';
   ensureWeek(t); save();
 }
 
@@ -6206,7 +6325,7 @@ function bowProgressCards(){
 const STOP_NOW = ['Sharp or sudden pain in a shoulder, elbow, knee, hip or your back.','A pop, a joint that slips or gives out, or sudden weakness.','Numbness or tingling down an arm or into your hand.','Chest pain, fainting or trouble breathing. Call 911.'];
 const BACK_OFF = ['An ache above 3 out of 10 during a move, or one that is still there the next morning.','You start shaking before half the hold time.','You have to point the bow up or lean back to get it drawn.','Your bow shoulder keeps creeping up, or the front of it aches.','Your pin float gets worse three sessions in a row.','Your joints are stiffer in the morning than they were last week.'];
 const SEE_DOC  = ['Morning stiffness that lasts more than 30 minutes.','A joint that is swollen, warm or red.','Weakness that keeps getting worse, or stairs and chairs getting harder.'];
-const HOW_BACK = 'One less set of everything, no full draw holds, band only, for two or three days. Feel normal again? Pick up where you left off. No better after two weeks? Get it looked at.';
+const HOW_BACK = 'Half the reps, no full draw holds, band only, for two or three days. Feel normal again? Pick up where you left off. No better after two weeks? Get it looked at.';
 function stopHTML(){
   const ul = (cls, a) => '<ul class="backlist '+cls+'">'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
   return '<div class="klabel bad-t">Stop right away</div>'+ul('stop',STOP_NOW)+
@@ -6236,24 +6355,32 @@ function sheetSafe(go, atRange){
    Hands free: it says when to draw, hold, shoot and rest.
    mode bow  = draw, hold, one clean shot, rest
    mode shot = draw, aim, rest (gone by 8 seconds)
-   mode band / hold = hold one side, switch, hold the other */
+   mode band / hold = every hold on one side with short breaks, then switch and do the other side */
 const HSAY = {
   readyBow:'Nock an arrow. Check behind the target. Finger behind the trigger.',
   readyBand:'Get the band set. Front arm out.',
   ready:'Get into position.',
   draw:'Draw.', hold:'Hold.', pull:'Pull, and hold.', float:'Let it float.', shoot:'Now one clean shot.',
-  rest:'Rest your arms.', relax:'Rest.', next:'Ten seconds. Nock the next one.', aim:'Settle and aim.', time:'Time. If it is not gone, let down.',
+  rest:'Rest your arms.', relax:'Rest.', same:'Rest. Same side again.', next:'Ten seconds. Nock the next one.', aim:'Settle and aim.', time:'Time. If it is not gone, let down.',
   allDone:'That is all of them. Nice work.'
 };
-const HT = {mode:'', steps:[], i:0, until:0, left:0, run:false, timer:null, back:'bow', title:'', n:0, done:0, onDone:null, fig:'', pausedMs:0};
+const HT = {mode:'', steps:[], i:0, until:0, left:0, run:false, timer:null, back:'bow', title:'', n:0, done:0, by:{1:0,2:0}, sides:null, onDone:null, fig:'', pausedMs:0};
 const HT_LAB = {ready:'Get set', draw:'Draw', hold:'Hold', shoot:'Shoot', aim:'Aim', rest:'Rest', turn:'Switch sides'};
 const HT_COL = {ready:'var(--info)', draw:'var(--warn)', hold:'var(--accent)', aim:'var(--accent)', shoot:'var(--good)', rest:'var(--info)', turn:'var(--warn)'};
+/* o.sides = [{s:1, from:0, to:3}, {s:2, from:0, to:3}] runs holds from+1 to to on each side, one side at a time */
 function holdSteps(o){
   const bow = o.mode==='bow', shot = o.mode==='shot', st = [{t:'ready', sec: bow||shot ? 15 : 8, r:1}];
+  if(o.sides){
+    st[0].s=o.sides[0].s; st[0].r=o.sides[0].from+1;
+    o.sides.forEach((x,q)=>{
+      if(q) st.push({t:'turn', sec:BW.rest.turn, r:x.from+1, s:x.s});
+      for(let r=x.from+1; r<=x.to; r++){ st.push({t:'hold', sec:o.sec, r, s:x.s, end:1}); if(r<x.to) st.push({t:'rest', sec:o.rest, r, s:x.s}); }
+    });
+    return st;
+  }
   for(let r=1; r<=o.n; r++){
     if(bow) st.push({t:'draw',sec:5,r},{t:'hold',sec:o.sec,r,end:1},{t:'shoot',sec:6,r});
     else if(shot) st.push({t:'draw',sec:3,r},{t:'aim',sec:5,r,end:1});
-    else if(o.side) st.push({t:'hold',sec:o.sec,r,s:1},{t:'turn',sec:6,r},{t:'hold',sec:o.sec,r,s:2,end:1});
     else st.push({t:'hold',sec:o.sec,r,end:1});
     if(r<o.n) st.push({t:'rest',sec:o.rest,r});
   }
@@ -6277,7 +6404,7 @@ function tone(list){
   try{ if(navigator.vibrate) navigator.vibrate(120); }catch(e){}
 }
 function holdStart(o){
-  Object.assign(HT, {mode:o.mode, n:o.n, title:o.title||'Full draw holds', back:o.back||UI.view, onDone:o.onDone||null, fig:o.fig||'', i:0, done:0, steps:holdSteps(o)});
+  Object.assign(HT, {mode:o.mode, n:o.n, title:o.title||'Full draw holds', back:o.back||UI.view, onDone:o.onDone||null, fig:o.fig||'', i:0, done:0, by:{1:0,2:0}, sides:o.sides||null, steps:holdSteps(o)});
   closeSheet(); stopRest(); shutUp(); unlockAudio(); htLoad(); keepAwake(true);
   UI.view='hold'; htEnter();
   clearInterval(HT.timer); HT.timer=setInterval(htTick, 200);
@@ -6292,7 +6419,7 @@ function htEnter(){
   else if(st.t==='aim') htSay([HSAY.aim]);
   else if(st.t==='shoot'){ tone([[1175,0],[1175,0.22]]); htSay([HSAY.shoot]); }
   else if(st.t==='turn'){ tone([[660,0],[660,0.2]]); htSay(['Switch sides.']); }
-  else if(st.t==='rest'){ tone([[523,0,0.4]]); htSay([shot ? HSAY.time : bow ? HSAY.rest : HSAY.relax]); }
+  else if(st.t==='rest'){ tone([[523,0,0.4]]); htSay([shot ? HSAY.time : bow ? HSAY.rest : st.s ? HSAY.same : HSAY.relax]); }
 }
 function htPaint(ms){
   const st = HT.steps[HT.i], n=$('#ht-num'), r=$('#ht-ring');
@@ -6314,14 +6441,14 @@ function htTick(){
   if(ms<=0) htNext(true);
 }
 function htNext(counted){
-  if(counted && HT.steps[HT.i].end) HT.done++;
+  const was = HT.steps[HT.i]; if(counted && was.end){ HT.done++; if(was.s) HT.by[was.s]++; }
   HT.i++;
   if(HT.i>=HT.steps.length) holdFinish(); else htEnter();
 }
 function holdFinish(){
   clearInterval(HT.timer); HT.timer=null; HT.run=false; keepAwake(false); shutUp();
-  const k=HT.done, f=HT.onDone; HT.onDone=null; HT.steps=[]; UI.view=HT.back;
-  if(f) f(k); else render();
+  const k=HT.done, by=HT.by, f=HT.onDone; HT.onDone=null; HT.steps=[]; UI.view=HT.back;
+  if(f) f(k, by); else render();
 }
 function holdStop(){ holdFinish(); }
 const HT_R = 118, HT_C = 2*Math.PI*HT_R;
@@ -6329,24 +6456,35 @@ function htCue(st){
   const E = EXDB[HT.fig]||EXDB.bow_hold, c = E.cues;
   if(HT.mode==='bow') return {ready:'Arrow nocked. Target clear. Finger behind the trigger.', draw:'Straight back to your anchor.', hold:c[(st.r-1)%c.length], shoot:'One clean shot. Not right? Let down slow, still on the target.', rest:'Shake out your arms. Nock the next arrow at 10 seconds.'}[st.t];
   if(HT.mode==='shot') return {ready:'Arrow nocked. Target clear. Finger behind the trigger.', draw:'Draw to your anchor.', aim:'Let it go when it settles. Gone by 8 seconds from the draw.', rest:'Not gone in time? That one is a let down. Start the next one fresh.'}[st.t];
-  return {ready:firstSentence(E.setup), hold:c[(st.r-1)%c.length], turn:'Same thing on the other side.', rest:'Loosen up. Next round is coming.'}[st.t];
+  return {ready:firstSentence(E.setup), hold:c[(st.r-1)%c.length], turn:'Now the other side, '+HT.n+' holds.', rest: st.s ? 'Loosen up. Stay on the same side.' : 'Loosen up. Next one is coming.'}[st.t];
 }
 function rHold(){
   const st = HT.steps[HT.i]; if(!st) return '<div class="card">Nothing to time.</div>';
-  const what = HT.mode==='shot' ? 'Shot ' : HT.mode==='bow' ? 'Hold ' : 'Round ';
-  const dots = Array.from({length:HT.n},(_,k)=>'<i class="'+(k<HT.done?'done':k===st.r-1?'now':'')+'"></i>').join('');
-  const wait = st.t==='ready' || st.t==='rest';
+  const what = HT.mode==='shot' ? 'Shot ' : 'Hold ', sd = st.s ? sideName(HT.fig, st.s) : '';
+  const wait = st.t==='ready' || st.t==='rest' || st.t==='turn';
+  const sub = st.t==='rest' ? 'Next: '+what.toLowerCase()+(st.r+1)+' of '+HT.n+(sd?', same side':'')
+            : st.t==='turn' ? 'Next: '+sd.toLowerCase()+', '+HT.n+' holds' : what+st.r+' of '+HT.n;
+  const dots = HT.sides
+    ? '<div class="htsides">'+HT.sides.map(x=>{ const got=x.from+HT.by[x.s]; return '<div class="'+(x.s===st.s?'on':'')+'"><b>'+sideName(HT.fig,x.s)+'</b><span class="htdots">'+
+        Array.from({length:HT.n},(_,k)=>'<i class="'+(k<got?'done':x.s===st.s&&k===got?'now':'')+'"></i>').join('')+'</span></div>'; }).join('')+'</div>'
+    : '<div class="htdots">'+Array.from({length:HT.n},(_,k)=>'<i class="'+(k<HT.done?'done':k===st.r-1?'now':'')+'"></i>').join('')+'</div>';
   return '<div class="htwrap"><div class="sthead"><button class="btn small ghost" data-a="ht-stop">‹ Stop</button>'+
       '<span class="klabel">'+esc(HT.title)+'</span><button class="btn small ghost" data-a="ht-skip">Skip ›</button></div>'+
     '<div class="htring" style="--htc:'+HT_COL[st.t]+'"><svg viewBox="0 0 250 250" aria-hidden="true"><circle class="ht0" cx="125" cy="125" r="'+HT_R+'"/>'+
       '<circle class="ht1" id="ht-ring" cx="125" cy="125" r="'+HT_R+'" stroke-dasharray="'+HT_C.toFixed(1)+'" stroke-dashoffset="0"/></svg>'+
       '<div class="htmid"><div class="htlab">'+HT_LAB[st.t]+'</div><div class="htnum" id="ht-num">'+HT.left+'</div>'+
-      '<div class="klabel">'+(st.t==='rest' ? 'Next: '+what.toLowerCase()+(st.r+1) : what+st.r)+' of '+HT.n+(st.s?' · '+(st.s===1?'first':'second')+' side':'')+'</div></div></div>'+
-    '<div class="htcue">'+esc(htCue(st)||'')+'</div><div class="htdots">'+dots+'</div>'+
+      '<div class="klabel">'+sub+'</div></div></div>'+
+    '<div class="htcue">'+esc(htCue(st)||'')+'</div>'+dots+
     '<div style="flex:1"></div>'+
     '<div class="stctl two">'+(wait ? '<button class="btn" data-a="ht-more">+15 s</button><button class="btn primary" data-a="ht-go">Go now</button>'
       : '<button class="btn" data-a="ht-pause">'+(HT.run?'Pause':'Resume')+'</button><button class="btn" data-a="ht-stop">Done early</button>')+'</div>'+
     '<div style="height:10px"></div></div>';
+}
+/* which side and which hold, on the warm-up and stretch timer */
+function stSideBow(st){
+  const n=stReps(ST.list[ST.i]), side='<b>'+(ST.side?'Second side':'First side')+'</b>';
+  if(n===1) return '<div class="stside">'+side+' · at least 3 slow reps</div>';
+  return '<div class="stside">'+side+' · hold '+(ST.rep+1)+' of '+n+'</div><div class="htdots" style="margin-top:8px">'+Array.from({length:n},(_,k)=>'<i class="'+(k<ST.rep?'done':k===ST.rep?'now':'')+'"></i>').join('')+'</div>';
 }
 /* the standalone holds from the Bow tab */
 function holdsNow(){
@@ -6422,16 +6560,11 @@ function rangeSave(quick){
 /* =================== HOME =================== */
 function flowRow(n, done, title, sub){ return '<div class="fstep'+(done?' done':'')+'"><i>'+(done?'✓':n)+'</i><div><b>'+title+'</b><span>'+sub+'</span></div></div>'; }
 function bowFlow(k, wk){
-  const sl = weekSlots(k, wk), rows = [['Warm-up', warmupFor(k).length+' moves · '+Math.max(1,Math.round(warmSecs(k)/60))+' min']], seen = {};
-  for(const s of sl){
-    if(s.pair){ if(seen[s.pair]) continue; seen[s.pair]=1;
-      const g = sl.filter(x=>x.pair===s.pair);
-      rows.push([g.map(x=>esc(EXDB[x.id].n)).join(' + '), g.map(slotTxt).join(' &nbsp;|&nbsp; ')+' · back to back']);
-    } else rows.push([esc(EXDB[s.id].n), slotTxt(s)+(s.kind==='bow'?' · each one ends with a shot':'')]);
-  }
-  rows.push(['Cool-down', cooldownFor(k).length+' stretches · '+Math.max(1,Math.round(coolSecs(k)/60))+' min']);
-  return '<div class="flowcard mt10">'+rows.map((r,i)=>flowRow(i+1,false,r[0],r[1])).join('')+'</div>';
+  const mins = s => Math.max(1,Math.round(s/60))+' min', row = (n,a,b) => '<div class="mv"><i>'+n+'</i><b>'+a+'</b><span class="num">'+b+'</span></div>', sl=weekSlots(k, wk);
+  return '<div class="mvlist mt10">'+row('','Warm-up',mins(warmSecs(k)))+sl.map((s,n)=>row(n+1,esc(EXDB[s.id].n),slotTxt(s))).join('')+row('','Cool-down',mins(coolSecs(k)))+'</div>'+
+    (sl.some(s=>s.block) ? '<div class="fine mt10">'+SIDE_RULE+'</div>' : '');
 }
+const SIDE_RULE = '&#8220;/ side&#8221; means every set on one side first, then every set on the other.';
 function weekCard(){
   const wk=weekNo(), W=BOW_WEEKS[wk-1], f=floatNow(), rg=rangeInWeek(todayS()).length;
   return '<div class="card"><div class="between"><span class="klabel">Week '+wk+' of 8</span>'+(W.easy?'<span class="chip infoc">Easy week</span>':'<span class="chip dimc">Stop with '+W.left+' reps left</span>')+'</div>'+
@@ -6492,8 +6625,9 @@ function rHomeBow(){
       '<button class="icnbtn" data-a="nav" data-v="settings" aria-label="Settings" style="margin-left:6px"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.2 5.2l2.1 2.1M16.7 16.7l2.1 2.1M18.8 5.2l-2.1 2.1M7.3 16.7l-2.1 2.1"/></svg></button></div>'+
     card+
     (S.tipsSeen ? '' : '<div class="card tipcard"><div class="between"><span class="klabel">How it works</span><button class="chip dimc" data-a="tips-hide">Got it</button></div><ol>'+
-      '<li>Four home days at about 20 minutes, plus the range when you can get there.</li>'+
-      '<li>Moves come in pairs. Log a set and it flips you to the other one, so you rest one spot while you work another.</li>'+
+      '<li>One move at a time, at least 3 sets of each. It never jumps to the next move until you finish.</li>'+
+      '<li>One arm or one leg? Do all 3 sets on that side, then it tells you to switch. Tap the other side if you want to start there.</li>'+
+      '<li>Want more? Tap <b>+ 1 set</b>. Had enough? Tap <b>Done</b>.</li>'+
       '<li>Log 3 sessions in a week and the plan moves up on Monday. Miss a week and it waits for you.</li>'+
       '<li>Leg days start with full draw holds in the basement. The timer talks you through them, hands free.</li></ol></div>')+
     (early ? morning : '')+weekCard()+(rangeMain ? '' : rangeCard(false))+
@@ -6525,7 +6659,7 @@ function rTrainBow(){
 }
 function dayTable(k, wk){
   return '<table class="ptab"><thead><tr><th colspan="2">Move</th><th>Sets × reps</th><th>Weight</th></tr></thead><tbody>'+
-    weekSlots(k,wk).map(s=>'<tr><td class="pr">'+(s.pair||'')+'</td><td><button class="pm" data-a="ex-open" data-id="'+s.id+'" data-b="plan">'+esc(EXDB[s.id].n)+'</button></td><td class="ps">'+slotTxt(s)+'</td><td class="pw">'+esc(slotWt(s,wk))+'</td></tr>').join('')+'</tbody></table>';
+    weekSlots(k,wk).map((s,n)=>'<tr><td class="pr">'+(n+1)+'</td><td><button class="pm" data-a="ex-open" data-id="'+s.id+'" data-b="plan">'+esc(EXDB[s.id].n)+'</button></td><td class="ps">'+slotTxt(s)+'</td><td class="pw">'+esc(slotWt(s,wk))+'</td></tr>').join('')+'</tbody></table>';
 }
 function gridTable(k){
   const now=weekNo(), hd = BOW_WEEKS.map((w,i)=>'<th class="'+(i+1===now?'cn':'')+(w.easy?' ce':'')+'">W'+(i+1)+(w.easy?' easy':'')+'</th>').join('');
@@ -6541,7 +6675,8 @@ function rPlan(){
   if(!all){
     body = '<div class="wkpills">'+BOW_WEEKS.map((w,i)=>'<button class="wkp'+(w.easy?' easy':'')+(i+1===now?' now':'')+(i+1===wk?' on':'')+'" data-a="plan-wk" data-w="'+(i+1)+'" aria-label="Week '+(i+1)+'">'+(i+1)+'</button>').join('')+'</div>'+
       '<div class="card acc mt14"><div class="between"><span class="klabel acc">Week '+wk+(wk===now?' · you are here':'')+'</span>'+(W.easy?'<span class="chip infoc">Easy</span>':'')+'</div><div class="disp h2 mt6">'+esc(W.name)+'</div>'+
-        '<div class="fine mt6" style="color:var(--text)">'+esc(W.txt)+' Stop each set with '+W.left+' good reps left. Rest about '+(S.settings.restBow||20)+' seconds between moves that share a letter.</div></div>'+
+        '<div class="fine mt6" style="color:var(--text)">'+esc(W.txt)+' Stop each set with '+W.left+' good reps left.</div>'+
+        '<div class="fine mt6">Go top to bottom, one move at a time. '+SIDE_RULE+' Rest '+(S.settings.restBig||BW.rest.big)+' seconds between sets of the big two-handed lifts and '+(S.settings.restSmall||BW.rest.small)+' on everything else.</div></div>'+
       LIFT_ORDER.map(k=>'<div class="card"><div class="between"><span class="disp h2">'+DOW[k]+' · '+esc(DAY_META[k].name)+'</span><span class="chip dimc num">'+dayMinutes(k,wk)+' min</span></div>'+dayTable(k,wk)+'</div>').join('')+
       '<div class="card"><div class="between"><span class="disp h2">Wed + Sat · Range</span><span class="chip dimc num">'+R.arrows+' arrows</span></div>'+
         '<div class="fine mt6" style="color:var(--text)">'+R.holds+' × '+R.sec+' s hold, then shoot. Groups of 3 at '+R.far+', gone by 8 seconds.'+(R.hunt?' Hunting shots: '+R.hunt+'.':'')+(R.test?' Retest your pin float.':'')+'</div></div>'+
@@ -6568,14 +6703,14 @@ function rPreviewBow(k){
       '<div class="card">'+rangeSteps(R).map(([key,t,s])=>'<div class="rgstep"><div class="rgt"><b>'+esc(t)+'</b><span>'+esc(s)+'</span></div></div>').join('')+'</div>'+
       '<button class="btn primary" data-a="rg-start">Start trip</button><button class="btn mt10" data-a="rg-quick">Log one I already did</button><div style="height:14px"></div>';
   }
-  const rows = weekSlots(k,wk).map(s=>'<div class="listrow"><span class="numchip">'+(s.pair||'•')+'</span>'+figThumb(s.id)+
+  const rows = weekSlots(k,wk).map((s,n)=>'<div class="listrow"><span class="numchip">'+(n+1)+'</span>'+figThumb(s.id)+
       '<button class="lr-main" style="background:none;border:0;padding:0;text-align:left" data-a="ex-open" data-id="'+s.id+'" data-b="preview"><div class="lr-t">'+esc(EXDB[s.id].n)+(s.swapped?' <span class="chip infoc" style="padding:2px 8px;font-size:10.5px">swapped</span>':'')+'</div>'+
         '<div class="lr-s num">'+slotTxt(s)+' · '+esc(slotWt(s,wk))+'</div></button>'+
       '<button class="icnbtn" data-a="swap-open" data-k="'+k+'" data-slot="'+s.slot+'" aria-label="Swap exercise">⇄</button></div>').join('');
   const chips = ids => '<div class="stchips">'+ids.map(id=>'<button class="chip" data-a="st-one" data-id="'+id+'">'+esc(STRETCHDB[id].n)+'</button>').join('')+'</div>';
   return back+'<div class="pagehead"><div><div class="klabel">'+DOW[k]+' · week '+wk+' · about '+dayMinutes(k,wk)+' min</div><div class="disp h1">'+esc(DAY_META[k].name)+'</div></div></div>'+
     '<div class="card warmcard flat"><div class="between"><span class="klabel">1 · Warm-up</span><span class="fine">'+Math.round(warmSecs(k)/60)+' min</span></div>'+chips(warmupFor(k))+'</div>'+
-    '<div class="klabel" style="margin:12px 4px 6px">2 · Work</div><div class="card">'+rows+'<div class="fine mt10">Moves with the same letter go back to back. ⇄ swaps a move for one that does the same job.</div></div>'+
+    '<div class="klabel" style="margin:12px 4px 6px">2 · Work</div><div class="card">'+rows+'<div class="fine mt10">'+SIDE_RULE+' ⇄ swaps a move for one that does the same job.</div></div>'+
     '<div class="card"><div class="between"><span class="klabel">3 · Cool-down</span><span class="fine">'+Math.max(1,Math.round(coolSecs(k)/60))+' min</span></div>'+chips(cooldownFor(k))+'</div>'+
     '<button class="btn primary" data-a="home-start" data-k="'+k+'">Start this workout</button><div style="height:14px"></div>';
 }
@@ -6603,49 +6738,69 @@ function rBow(){
     '<div class="card">'+stopHTML()+'</div><div style="height:10px"></div>';
 }
 
-/* =================== WORKOUT FLOW, bow plan =================== */
-/* the next unfinished move that shares this one's letter */
-function nextInPair(a, i){
-  const p = a.exercises[i].pair; if(!p) return -1;
-  const g = a.exercises.map((e,j)=>e.pair===p?j:-1).filter(j=>j>=0), at = g.indexOf(i);
-  for(let k=1; k<g.length; k++){ const j=g[(at+k)%g.length]; if(!a.exercises[j].complete) return j; }
-  return -1;
-}
-/* a set just got logged: rest, then flip to the partner move or on to the next one */
+/* =================== WORKOUT FLOW, bow plan ===================
+   One move at a time, every set of it. One-sided moves do all their sets on one side, then switch. */
+function setTxt(ex){ const q=setNo(ex), tm=loadOf(ex.exerciseId)==='time'; return (q.s?sideName(ex.exerciseId,q.s)+' · ':'')+(tm?'hold ':'set ')+q.n+' of '+q.m; }
+/* a set just got logged: rest, then the next set on this side, the other side, or the next move */
 function setLogged(i, warm){
   const a=S.active, ex=a.exercises[i], just=!!ex.justDone; delete ex.justDone;
-  a.justFinished = null;
-  let j = warm ? i : nextInPair(a, i);
-  if(j<0) j = ex.complete ? a.exercises.findIndex(e=>!e.complete) : i;
+  const j = ex.complete ? a.exercises.findIndex(e=>!e.complete) : i;
+  a.justFinished = just && j>=0 ? ex.exerciseId : null;
   UI.focusIdx = j>=0 ? j : null;
-  if(just && j>=0 && a.exercises[j].pair!==ex.pair) a.justFinished = ex.exerciseId;
   save(); render(j===i || UI.fullList);
   if(j<0){ stopRest(); RT.exIdx=null; say('All the work is done. Cool-down next.', false, 'done', ['That\u2019s all the lifting. Great work.','Now let\u2019s cool down and stretch it out.']); return; }
-  const nx = a.exercises[j], name = EXDB[nx.exerciseId].n, moved = j!==i;
-  startRest(ex.rest, moved ? 'Next: '+name : name);
+  const nx=a.exercises[j], pr=pick(PRAISE[P.id]);
+  if(j!==i){
+    const name=EXDB[nx.exerciseId].n, gap=Math.max(45, ex.rest);
+    startRest(gap, 'Next: '+name);
+    if(!workingSets(nx).length && !nx.intro){ nx.intro=true; save(); RT.exIdx=null; exIntro(nx, false); return; }
+    RT.exIdx=j; say(pr+' Rest '+gap+' s · next: '+name, false, null, [pr, VSEG.rest(gap), VSEG.nextName(nx.exerciseId)]);
+    return;
+  }
+  const s=curSide(ex), prev=ex.sets.length ? ex.sets[ex.sets.length-1].sd : 0, swap = !warm && s && prev && s!==prev;
+  const gap = swap ? BW.rest.swap : ex.rest;
+  startRest(gap, setTxt(ex));
   if(warm) return;
-  if(moved && !workingSets(nx).length && !nx.intro){ nx.intro=true; RT.exIdx=null; exIntro(nx, false); return; }
-  RT.exIdx = j;
-  const pr = pick(PRAISE[P.id]);
-  say(pr+' Rest '+ex.rest+' s'+(moved?' · next: '+name:''), false, null, [pr, VSEG.rest(ex.rest), moved ? VSEG.nextName(nx.exerciseId) : null]);
+  RT.exIdx = i;
+  if(swap){ const nm=sideName(ex.exerciseId, s); say('Switch sides. '+nm+' now.', false, null, [VSEG.sideNow(ex.exerciseId, s), VSEG.rest(gap)]); return; }
+  const q=setNo(ex), one = q.n===q.m ? (s && sideN(ex,3-s)<ex.per ? VSEG.oneMoreSide : 'One more set to go.') : null;
+  say(pr+' Rest '+gap+' s'+(one?(s?' · one more on this side':' · last set next'):''), false, null, [pr, VSEG.rest(gap), one]);
 }
-/* hands free timer for anything held for time. Paired moves run one round, the rest run all their rounds. */
+/* the rest clock ran out */
+function restOverBow(ex){
+  const E=EXDB[ex.exerciseId], q=setNo(ex), nm=q.s?sideName(ex.exerciseId,q.s):'', last=q.n===q.m, cue=VSEG.exCue(E, q.n);
+  const other = q.s && sideN(ex,3-q.s)<ex.per;
+  say(setTxt(ex)+' · '+(last?E.n:cue), false, null, ['Rest is up.', q.s && q.n===1 ? nm+'.' : null, last ? (other ? VSEG.lastSide : VSEG.last) : VSEG.setOf(q.n,q.m), last ? null : cue]);
+}
+/* hands free timer for anything held for time */
 function startExHold(i){
   const a=S.active, ex=a&&a.exercises[i]; if(!ex) return;
-  const id=ex.exerciseId, bow=id==='bow_hold', sec=Math.max(5, Math.round((ex.draft&&ex.draft.reps)||ex.lo)), left=Math.max(1, ex.targetSets-workingSets(ex).length);
-  const go = ()=>holdStart({mode: bow?'bow':id==='band_hold'?'band':'hold', n: ex.pair?1:left, sec, rest: bow?ex.rest:12, side:ex.side, title:EXDB[id].n, back:'player', fig:id,
-    onDone:k=>{
-      for(let q=0;q<k;q++) ex.sets.push({weight:0, reps:sec, rpe:null, warmup:false});
+  const id=ex.exerciseId, bow=id==='bow_hold', sec=Math.max(5, Math.round((ex.draft&&ex.draft.reps)||ex.lo)), c=curSide(ex);
+  const sides = ex.per ? [c, 3-c].map(s=>({s, from:Math.min(ex.per, sideN(ex,s)), to:ex.per})).filter(x=>x.to>x.from) : null;
+  if(sides && !sides.length) return;
+  const go = ()=>holdStart({mode: bow?'bow':id==='band_hold'?'band':'hold', n: ex.per || Math.max(1, ex.targetSets-workingSets(ex).length), sec, rest: bow?ex.rest:BW.rest.hold, sides, title:EXDB[id].n, back:'player', fig:id,
+    onDone:(k, by)=>{
+      const add = sd => { const e={weight:0, reps:sec, rpe:null, warmup:false}; if(sd){ e.sd=sd; ex.sideNow=sd; } ex.sets.push(e); };
+      if(sides) for(const x of sides) for(let q=0;q<by[x.s];q++) add(x.s); else for(let q=0;q<k;q++) add(0);
       ex.draft = {weight:0, reps:sec, rpe:'', warm:false};
-      if(!ex.complete && workingSets(ex).length>=ex.targetSets){ ex.complete=true; ex.justDone=true; }
+      if(!ex.complete && setsDone(ex)){ ex.complete=true; ex.justDone=true; }
       if(bow && k) logHolds(k, sec, 'home');
       if(k) setLogged(i, false); else render();
     }});
   if(bow) sheetSafe(go); else go();
 }
 function subBand(ex, week){
-  const w=(week||weekNo())-1;
-  Object.assign(ex, {exerciseId:'band_hold', side:true, targetSets:BW.band.sets[w], lo:BW.band.sec[w], hi:BW.band.sec[w], rest:S.settings.restBow||20, draft:{weight:0,reps:BW.band.sec[w],rpe:'',warm:false}});
+  const w=(week||weekNo())-1, n=BW.band.sets[w], sec=BW.band.sec[w];
+  Object.assign(ex, {exerciseId:'band_hold', kind:'band', side:true, per:n, sideNow:1, targetSets:n*2, lo:sec, hi:sec, rest:BW.rest.hold, draft:{weight:0,reps:sec,rpe:'',warm:false}});
+}
+/* a lighter version of a move: still 3 sets, with the easy week's reps and seconds */
+function easeDown(ex){
+  const w=3, k=ex.kind||'small';
+  if(k==='bow'){ subBand(ex, 4); return; }
+  const r = k==='band' ? [BW.band.sec[w],BW.band.sec[w]] : k==='plank' ? [BW.plank[w],BW.plank[w]] : BW.reps[k][w], n=3;
+  ex.lo=Math.min(ex.lo,r[0]); ex.hi=Math.min(ex.hi,r[1]);
+  if(ex.per) ex.per=n; ex.targetSets = ex.per ? n*2 : n;
+  ex.draft=Object.assign({}, ex.draft, {reps:ex.lo});
 }
 /* joints check before the work: stiff or achy trims the day, sharp pain ends it */
 function setJoint(v){
@@ -6658,10 +6813,8 @@ function setJoint(v){
   for(const ex of a.exercises){
     if(ex.orig){ if(!ex.sets.length) Object.assign(ex, JSON.parse(ex.orig)); delete ex.orig; }
     if(v==='achy' && !ex.sets.length){
-      ex.orig = JSON.stringify({exerciseId:ex.exerciseId, side:ex.side, targetSets:ex.targetSets, lo:ex.lo, hi:ex.hi, rest:ex.rest, draft:ex.draft});
-      if(ex.exerciseId==='bow_hold') subBand(ex, a.week);
-      if(ex.exerciseId==='band_hold'){ ex.lo=ex.hi=Math.min(ex.lo,15); ex.draft=Object.assign({}, ex.draft, {reps:ex.lo}); }
-      ex.targetSets = Math.max(1, ex.targetSets-1);
+      ex.orig = JSON.stringify({exerciseId:ex.exerciseId, kind:ex.kind, side:!!ex.side, per:ex.per||0, targetSets:ex.targetSets, lo:ex.lo, hi:ex.hi, rest:ex.rest, draft:ex.draft});
+      easeDown(ex);
     }
   }
   a.joint=v; save(); render(true);
@@ -6669,7 +6822,7 @@ function setJoint(v){
 function jointRow(a){
   const j=a.joint||'', b=(v,l,c)=>'<button class="'+(j===v?'on '+(c||''):'')+'" data-a="joint" data-v="'+v+'">'+l+'</button>';
   return '<div class="divline"></div><div class="klabel">How do your joints feel?</div><div class="joint">'+b('ok','Fine')+b('achy','Stiff or achy','warn')+b('sharp','Sharp pain')+'</div>'+
-    (j==='achy' ? '<div class="fine mt6" style="color:var(--text)">Backed off for today: one less set of each move, and the band instead of the bow.</div>' : '');
+    (j==='achy' ? '<div class="fine mt6" style="color:var(--text)">Backed off for today: still 3 sets, about half the reps, short holds, and the band instead of the bow.</div>' : '');
 }
 function firstBow(ex){
   const E=EXDB[ex.exerciseId], L=loadOf(ex.exerciseId), k=S.active&&S.active.dayKey, wk=(S.active&&S.active.week)||weekNo();
@@ -6687,20 +6840,65 @@ function hintBow(exId, lo, hi){
   if(topped) return {cls:'addw', label: L==='bw' ? (BW_UP[exId]||'Slow it down') : L==='band' ? 'Next band up' : exId==='wrist_lower' ? 'Add 1 to 3 lb' : 'Add 2.5 to 5 lb'};
   return short ? {cls:'holdw', label: L==='bw' ? 'Stay here' : L==='band' ? 'Same band' : 'Same weight'} : {cls:'buildw', label:'Add a rep'};
 }
+/* both sides at a glance. Tap a side to work on that one first. */
+function sideBar(ex, i){
+  if(!ex.per) return '';
+  const cur = setsDone(ex) ? 0 : curSide(ex);
+  return '<div class="sdrow">'+[1,2].map(s=>{ const n=sideN(ex,s), full=n>=ex.per;
+    return '<button class="sdbox'+(s===cur?' on':'')+(full?' full':'')+'" data-a="pl-side" data-i="'+i+'" data-v="'+s+'"><b>'+sideName(ex.exerciseId,s)+'</b><span class="sddots">'+
+      Array.from({length:Math.max(ex.per,n)},(_,k)=>'<i class="'+(k<n?'done':s===cur&&k===n?'now':'')+'"></i>').join('')+'</span></button>'; }).join('')+'</div>';
+}
+const sideTally = ex => [1,2].map(s=>sideName(ex.exerciseId,s)+' '+sideN(ex,s)+'/'+ex.per).join(' · ');
+/* the logging card */
+function exCardBow(ex, i){
+  const id=ex.exerciseId, E=EXDB[id], LT=loadOf(id), timed=LT==='time', editing=ex.editIdx!=null, q=setNo(ex), prev=lastSets(id), hint=hintBow(id, ex.lo, ex.hi);
+  const nm = q.s ? sideName(id,q.s) : '', work=workingSets(ex).length;
+  let wc={0:0,1:0,2:0};
+  const line = (s,j)=>{ const k=s.sd||0; if(!s.warmup) wc[k]++;
+    if(editing && ex.editIdx===j) return '<div class="fine mt6" style="padding-left:4px">Editing below…</div>';
+    return '<button class="setline'+(s.warmup?' warmset':'')+'" data-a="pl-edit" data-i="'+i+'" data-j="'+j+'"><span class="sl-n">'+(s.warmup?'W':wc[k])+'</span><span class="sl-main num">'+esc(setLabel(id,s))+'</span><span class="sl-edit">✎</span></button>'; };
+  const rows = ex.per   // one short row per side, tap a set to fix it
+    ? [1,2].map(s=>{ const l=ex.sets.map((x,j)=>x.sd===s?'<button class="chip num'+(editing&&ex.editIdx===j?' accc':x.warmup?' warnc':'')+'" data-a="pl-edit" data-i="'+i+'" data-j="'+j+'">'+(x.warmup?'W ':'')+esc(setShort(id,x))+'</button>':'').join(''); return l ? '<div class="sdsets"><b>'+sideShort(id,s)+'</b>'+l+'</div>' : ''; }).join('')
+    : ex.sets.map(line).join('');
+  let editor='';
+  if(!ex.complete || editing){
+    const d=ex.draft||{}, wv=d.weight!=null?d.weight:0, rv=d.reps!=null?d.reps:ex.lo, warm=!!d.warm;
+    const pool = prev ? (q.s && prev.sets.some(x=>x.sd) ? prev.sets.filter(x=>x.sd===q.s) : prev.sets) : [], g=pool.length ? pool[Math.min(q.n-1, pool.length-1)] : null;
+    const lastOne = q.n===q.m;
+    editor = '<div class="editor"><div class="edtop">'+
+        '<span class="chip">'+(editing ? 'Edit '+(timed?'hold':'set') : (timed?'Hold ':'Set ')+q.n+' of '+q.m+(nm?' · '+nm.toLowerCase():''))+'</span>'+
+        (!editing && lastOne ? '<span class="chip accc">'+(q.s && sideN(ex,3-q.s)<ex.per ? 'Last on this side' : timed ? 'Last one' : 'Last set · clean reps only')+'</span>' : '')+
+        (g && !editing ? '<span class="chip dimc num">last '+esc(setShort(id,g))+'</span>' : '')+
+        (timed ? '' : '<button class="chip'+(warm?' warnc':'')+'" data-a="pl-warm" data-i="'+i+'">Warm-up'+(warm?' ✓':'')+'</button>')+'</div>'+
+      loadRow(Object.assign({}, ex, {side:false}), i, wv, rv, d)+
+      (timed && !editing
+        ? '<button class="btn primary" data-a="ht-ex" data-i="'+i+'">▶ Start the timer</button><button class="btn ghost mt10" data-a="pl-log" data-i="'+i+'">Log one by hand</button>'
+        : '<button class="btn goodb" data-a="pl-log" data-i="'+i+'">'+(editing ? 'Update set' : 'Log '+(nm?nm.toLowerCase()+', ':'')+'set '+q.n+' ✓')+'</button>')+
+      (editing ? '<div class="row mt10"><button class="btn small ghost" data-a="pl-canceledit" data-i="'+i+'">Cancel</button><button class="btn small danger" data-a="pl-delset" data-i="'+i+'">Delete set</button></div>' : '')+'</div>';
+  }
+  return '<div class="excard'+(ex.complete?' donex':'')+'" id="exc-'+i+'">'+
+    '<button class="exname" data-a="ex-open" data-id="'+id+'" data-b="player"><span class="numchip">'+(i+1)+'</span>'+figThumb(id)+'<span class="xt">'+esc(E.n)+'</span><span class="xi">form ›</span></button>'+
+    '<div class="exmeta"><span class="chip dimc num">'+(ex.per||ex.targetSets)+' × '+rngTxt(ex.lo,ex.hi)+(timed?' s':'')+(ex.side?' / side':'')+'</span><span class="chip dimc num">rest '+fmtRest(ex.rest)+'</span>'+
+      (hint?'<span class="badge '+hint.cls+'">'+hint.label+'</span>':'')+(ex.complete?'<span class="chip goodc">Done ✓</span>':'')+'</div>'+
+    '<div class="prevline num">'+esc(prev ? 'Last ('+shortD(prev.date)+'): '+setsLine(id, prev.sets) : firstBow(ex))+'</div>'+
+    sideBar(ex, i)+rows+editor+
+    '<div class="exfoot"><span class="fine num">'+(ex.per ? '' : work+' of '+ex.targetSets+(timed?' holds':' sets'))+'</span><span class="row" style="gap:6px">'+
+      '<button class="chip" data-a="pl-addset" data-i="'+i+'">+ 1 '+(timed?'hold':'set')+(ex.per?' each side':'')+'</button>'+
+      (ex.complete ? '' : '<button class="chip goodc" data-a="pl-doneex" data-i="'+i+'">Done ✓</button>')+'</span></div></div>';
+}
 function guideBow(a){
-  const i=focusIdx(a), ex=a.exercises[i], id=ex.exerciseId, E=EXDB[id], done=workingSets(ex).length, timed=loadOf(id)==='time', bow=id==='bow_hold', wk=a.week||weekNo();
-  const mates=ex.pair ? a.exercises.filter((e,j)=>e.pair===ex.pair && j!==i) : [];
-  const nj=nextInPair(a,i), nx = nj>=0 ? a.exercises[nj] : a.exercises.find((e,j)=>j!==i && !e.complete);
+  const i=focusIdx(a), ex=a.exercises[i], id=ex.exerciseId, E=EXDB[id], timed=loadOf(id)==='time', bow=id==='bow_hold', wk=a.week||weekNo(), q=setNo(ex), done=workingSets(ex).length;
+  const nx=a.exercises.find((e,j)=>j!==i && !e.complete), rg=rngTxt(ex.lo,ex.hi), unit=timed?'holds of '+rg+' s':'sets of '+rg;
   const prev = a.justFinished && EXDB[a.justFinished] ? '<div class="donebanner">✓ '+esc(EXDB[a.justFinished].n)+' done. On to the next one.</div>' : '';
-  const work = ex.targetSets+' × '+rngTxt(ex.lo,ex.hi)+(timed?' s':'')+(ex.side?' each side':'');
-  return prev+'<div class="card acc guide"><div class="between"><span class="klabel acc">Step 2 of 3 · Move '+(i+1)+' of '+a.exercises.length+'</span><span class="chip accc num">'+(timed?'Round ':'Set ')+Math.min(done+1,ex.targetSets)+' of '+ex.targetSets+'</span></div>'+
+  const plan = ex.per ? ex.per+' '+unit+' on one side, then '+ex.per+' on the other' : ex.targetSets+' '+unit+(ex.side?' each side':'');
+  return prev+'<div class="card acc guide"><div class="between"><span class="klabel acc">Step 2 of 3 · Move '+(i+1)+' of '+a.exercises.length+'</span><span class="chip accc num">'+(timed?'Hold ':'Set ')+q.n+' of '+q.m+'</span></div>'+
       '<div class="disp h1 mt6">'+esc(E.n)+'</div>'+
-      '<div class="fine mt6">'+work+(timed ? (bow?' · rest '+ex.rest+' s · each one ends with a shot':'') : ' · 3 s down · stop with '+BOW_WEEKS[wk-1].left+' good reps left')+'</div>'+
-      (mates.length ? '<div class="pairchip">⇄ Back to back with '+mates.map(m=>esc(EXDB[m.exerciseId].n)).join(' and ')+'</div>' : '')+
+      (q.s ? '<div class="sidenow">'+sideName(id,q.s)+(q.n===1 && sideN(ex,3-q.s)>=ex.per ? ' now' : q.n===1 ? ' first' : '')+'</div>' : '')+
+      '<div class="fine mt6">'+plan+'.'+(timed ? (bow?' Rest '+ex.rest+' s. Each one ends with a shot.':'') : '<br>Lower for 3 seconds. Stop with '+BOW_WEEKS[wk-1].left+' good reps left.')+'</div>'+
       '<div class="figwrap mt10">'+figSVG(id,{})+'</div>'+
       '<div class="fine mt10"><b style="color:var(--text)">Key cue:</b> '+esc(E.cues[done%E.cues.length])+'</div>'+
       (bow && !done ? '<button class="chip dimc mt10" data-a="bow-sub" data-i="'+i+'">Can&#8217;t shoot right now? Use the band</button>' : '')+'</div>'+
-    exCard(ex, i)+
+    exCardBow(ex, i)+
     (nx ? '<button class="card upnext" data-a="pl-focus" data-i="'+a.exercises.indexOf(nx)+'"><span class="klabel">Up next</span><b>'+esc(EXDB[nx.exerciseId].n)+'</b><span class="lr-chev">›</span></button>'
         : '<div class="card upnext"><span class="klabel">Up next</span><b>Cool-down</b></div>');
 }
@@ -6732,6 +6930,9 @@ document.addEventListener('click', function(e){
 
     /* workout */
     case 'joint':   setJoint(D.v); break;
+    case 'pl-side': { const ex=S.active&&S.active.exercises[+D.i]; if(!ex||!ex.per) break;
+      if(sideN(ex,+D.v)>=ex.per){ toast(sideName(ex.exerciseId,+D.v)+' is done'); break; }
+      ex.sideNow=+D.v; save(); render(true); break; }
     case 'bow-sub': { const w=S.active, ex=w&&w.exercises[+D.i]; if(!ex||ex.sets.length) break; subBand(ex, w.week); save(); render(true); toast('Band holds today'); break; }
 
     /* range */
@@ -6749,7 +6950,7 @@ document.addEventListener('click', function(e){
     case 'rg-shot': shotTimer('range'); break;
   }
 });
-Object.assign(window, {weekNo, weekRaw, weekSlots, dayMinutes, slotTxt, slotWt, HT, htNext, holdSteps, HSAY, BW, BOW_WEEKS, MORNING_FLOW, floatNow, bowMigrate, SIDED, BW_UP});
+Object.assign(window, {curSide, sideN, setsDone, setNo, stReps, slotSecs, weekNo, weekRaw, weekSlots, dayMinutes, slotTxt, slotWt, HT, htNext, holdSteps, HSAY, BW, BOW_WEEKS, MORNING_FLOW, floatNow, bowMigrate, SIDED, BW_UP});
 </script>
 <script>
 'use strict';
@@ -6758,10 +6959,10 @@ function buildActive(dayKey){
   const ex = slotList(dayKey).map(s=>{
     const pr = S.exercisePR[s.id];
     return {
-      exerciseId:s.id, targetSets:s.sets, lo:s.lo, hi:s.hi, side:s.side,
+      exerciseId:s.id, targetSets: s.block ? s.sets*2 : s.sets, lo:s.lo, hi:s.hi, side:s.side,
       rest: s.rest || (s.comp ? S.settings.restCompound : S.settings.restIso),
-      pair: s.pair||'', sets:[], complete:false, editIdx:null,
-      draft:{ weight: (pr && pr.lastWeight) || s.lb || 0, reps: s.lo, rpe:'', warm:false }
+      kind: s.kind, per: s.block ? s.sets : undefined, sets:[], complete:false, editIdx:null,
+      draft:{ weight: (pr && pr.lastWeight) || s.lb || 0, reps: s.lo, rpe:'', warm:false, band: P.id==='forge' ? startBand(s) : undefined }
     };
   });
   return {id:uid(), date:todayS(), dayKey, week: P.id==='forge' ? weekNo() : undefined, startedAt:Date.now(), notes:'', warmupDone:false, exercises:ex,
@@ -6773,7 +6974,7 @@ function stretchRow(a, id, part){
   const done = !!(a[part+'Done']||{})[id];
   return '<div class="strow stx'+(done?' done':'')+'">'+
     '<span class="stth">'+figSVG(id,{mode:'still',end:1})+'</span>'+
-    '<span class="stm"><b>'+esc(st.n)+'</b><span>'+(st.dyn?'Keep moving · ':'Hold · ')+holdTxt(id,part)+(st.sides?' each side':'')+' · '+esc(st.area.join(', '))+'</span></span>'+
+    '<span class="stm"><b>'+esc(st.n)+'</b><span>'+(st.dyn?'Keep moving · ':'Hold · ')+(stReps(id)>1?stReps(id)+' × ':'')+holdTxt(id,part)+(st.sides?' each side':'')+' · '+esc(st.area.join(', '))+'</span></span>'+
     '<button class="chip" data-a="pl-st-play" data-id="'+id+'" data-part="'+part+'" aria-label="Start">▶</button>'+
     '<button class="chip'+(done?' goodc':' dimc')+'" data-a="pl-st-done" data-id="'+id+'" data-part="'+part+'" aria-label="Mark done">'+(done?'✓':'')+'</button>'+
   '</div>';
@@ -6793,7 +6994,7 @@ function stretchSection(a, part, num, title, blurb){
 function sessionPhase(a){
   const w=(a.warm||[]), c=(a.cool||[]);
   const wd = w.every(id=>(a.warmDone||{})[id]);
-  const liftDone = a.exercises.length && a.exercises.every(e=>e.complete || workingSets(e).length>=e.targetSets);
+  const liftDone = a.exercises.length && a.exercises.every(e=>e.complete || setsDone(e));
   const cd = c.every(id=>(a.coolDone||{})[id]);
   const fd = !(a.fin && a.fin.length) || a.finDone;
   if(!wd) return 0; if(!liftDone) return 1; if(!fd) return 2; if(!cd) return 3; return 4;
@@ -6847,14 +7048,14 @@ function loadRow(ex, i, wv, rv, d){
 }
 
 function exCard(ex, i){
+  if(P.id==='forge') return exCardBow(ex, i);
   const E = EXDB[ex.exerciseId];
   const working = workingSets(ex).length;
   const editing = ex.editIdx!=null;
   const hint = hintFor(ex.exerciseId, ex.lo, ex.hi);
   const prev = lastSets(ex.exerciseId);
   const LT = loadOf(ex.exerciseId);
-  const bowp = P.id==='forge';
-  const firstTxt = bowp ? firstBow(ex) : LT==='time' ? 'First time — hold '+ex.lo+' s with perfect position, then build.'
+  const firstTxt = LT==='time' ? 'First time — hold '+ex.lo+' s with perfect position, then build.'
                  : LT==='bw'   ? 'First time — get '+ex.lo+' clean reps before you add anything.'
                  : LT==='band' ? 'First time — pick a band you can control for '+ex.lo+' reps.'
                  :               'First time — pick a weight you own for '+ex.lo+' clean reps.';
@@ -6887,15 +7088,13 @@ function exCard(ex, i){
     '<div class="editor">'+
       '<div class="edtop">'+
         '<span class="chip">'+(editing?'Edit set':'Set '+nextN)+'</span>'+
-        (!editing && nextN===ex.targetSets ? '<span class="chip accc">'+(bowp ? (LT==='time' ? 'Last round' : 'Last set · clean reps only') : 'Last set · go to failure')+'</span>' : '')+
+        (!editing && nextN===ex.targetSets ? '<span class="chip accc">Last set · go to failure</span>' : '')+
         (g && !editing ? '<span class="chip dimc num">last '+esc(setShort(ex.exerciseId,g))+'</span>':'')+
-        (bowp && LT==='time' ? '' : '<button class="chip'+(warm?' warnc':'')+'" data-a="pl-warm" data-i="'+i+'">Warm-up'+(warm?' ✓':'')+'</button>'+
-        (bowp ? '' : '<select class="rpesel num" id="rpe-'+i+'" data-draft="rpe" data-i="'+i+'">'+rpeOpts+'</select>'))+
+        '<button class="chip'+(warm?' warnc':'')+'" data-a="pl-warm" data-i="'+i+'">Warm-up'+(warm?' ✓':'')+'</button>'+
+        '<select class="rpesel num" id="rpe-'+i+'" data-draft="rpe" data-i="'+i+'">'+rpeOpts+'</select>'+
       '</div>'+
       loadRow(ex, i, wv, rv, d)+
-      (bowp && LT==='time' && !editing
-        ? '<button class="btn primary" data-a="ht-ex" data-i="'+i+'">▶ Start the timer</button><button class="btn ghost mt10" data-a="pl-log" data-i="'+i+'">Log one by hand</button>'
-        : '<button class="btn goodb" data-a="pl-log" data-i="'+i+'">'+(editing?'Update set':'Log set ✓')+'</button>')+
+      '<button class="btn goodb" data-a="pl-log" data-i="'+i+'">'+(editing?'Update set':'Log set ✓')+'</button>'+
       (editing?'<div class="row mt10"><button class="btn small ghost" data-a="pl-canceledit" data-i="'+i+'">Cancel</button><button class="btn small danger" data-a="pl-delset" data-i="'+i+'">Delete set</button></div>':'')+
     '</div>';
   }
@@ -6903,7 +7102,7 @@ function exCard(ex, i){
   return '<div class="excard'+(ex.complete?' donex':'')+'" id="exc-'+i+'">'+
     '<button class="exname" data-a="ex-open" data-id="'+ex.exerciseId+'" data-b="player">'+
       '<span class="numchip">'+(i+1)+'</span>'+figThumb(ex.exerciseId)+'<span class="xt">'+esc(E.n)+'</span><span class="xi">form ›</span></button>'+
-    '<div class="exmeta"><span class="chip dimc num">'+ex.targetSets+' × '+(bowp ? rngTxt(ex.lo,ex.hi)+(LT==='time'?' s':'') : ex.lo+'–'+ex.hi)+(ex.side?' / side':'')+'</span>'+
+    '<div class="exmeta"><span class="chip dimc num">'+ex.targetSets+' × '+ex.lo+'–'+ex.hi+(ex.side?' / side':'')+'</span>'+
       '<span class="chip dimc num">rest '+fmtRest(ex.rest)+'</span>'+
       (hint?'<span class="badge '+hint.cls+'">'+hint.label+'</span>':'')+
       (ex.complete?'<span class="chip goodc">Done ✓</span>':'')+'</div>'+
@@ -6947,7 +7146,7 @@ function planList(a, cur){
   const wd=(a.warm||[]).filter(id=>(a.warmDone||{})[id]).length, cd=(a.cool||[]).filter(id=>(a.coolDone||{})[id]).length;
   let h = row(ph>0?'done':'now','Warm-up',wd+' of '+(a.warm||[]).length+' moves');
   a.exercises.forEach((e,i)=>{ const st = e.complete?'done':(ph===1&&i===cur?'now':'');
-    h += row(st, esc(EXDB[e.exerciseId].n), workingSets(e).length+' of '+e.targetSets+' sets', ' data-a="pl-focus" data-i="'+i+'"'); });
+    h += row(st, esc(EXDB[e.exerciseId].n), (e.per ? sideTally(e) : workingSets(e).length+' of '+e.targetSets+' sets'), ' data-a="pl-focus" data-i="'+i+'"'); });
   if((a.fin||[]).length) h += row(a.finDone?'done':(ph===2?'now':''),'Finisher','6 min nonstop');
   h += row(ph>3?'done':(ph===3?'now':''),'Cool-down',cd+' of '+(a.cool||[]).length+' stretches');
   return '<div class="card"><div class="between"><span class="klabel">Today&#8217;s plan</span><button class="chip dimc" data-a="pl-full">Show everything</button></div>'+
@@ -7025,7 +7224,7 @@ function rPlayer(){
   (P.id==='forge' ? '<div class="fine" style="margin:2px 4px 12px">Three seconds down on every rep. Stop with 2 or 3 good reps left. When every set hits the top number, go up next time.</div>' :
   '<div class="fine" style="margin:2px 4px 12px">Three seconds down on every rep. Short rests. Last set of each exercise: as many clean reps as you can. Hit the top of the range on every set and the weight goes up next time.</div>')+
   finisherSection(a)+
-  stretchSection(a,'cool',(a.fin||[]).length?'4':'3','Cool-down','Static holds while the muscles are warm. 30 s a side, slow breathing, no bouncing.')+
+  stretchSection(a,'cool',(a.fin||[]).length?'4':'3','Cool-down',(P.id==='forge'?'Three 15 second holds on one side, then the other. Slow breathing, no bouncing.':'Static holds while the muscles are warm. 30 s a side, slow breathing, no bouncing.'))+
   '<button class="btn primary" data-a="pl-finish">Finish workout</button>'+
   '<button class="btn ghost danger mt10" data-a="pl-discard" style="border:0">Discard workout</button>'+
   '<div style="height:16px"></div>';
@@ -7064,7 +7263,7 @@ function finishSave(andStretch){
     id:a.id, date:a.date, dayKey:a.dayKey, startedAt:a.startedAt, finishedAt:Date.now(),
     durationMin: Math.max(1, Math.round((Date.now()-a.startedAt)/60000)),
     notes:a.notes,
-    exercises: a.exercises.filter(e=>e.sets.length).map(e=>({exerciseId:e.exerciseId, sets:e.sets.map(s=>({weight:s.weight,reps:s.reps,rpe:s.rpe||null,warmup:!!s.warmup}))}))
+    exercises: a.exercises.filter(e=>e.sets.length).map(e=>({exerciseId:e.exerciseId, sets:e.sets.map(s=>P.id==='forge' ? {weight:s.weight,reps:s.reps,rpe:null,warmup:!!s.warmup,band:s.band,sd:s.sd} : ({weight:s.weight,reps:s.reps,rpe:s.rpe||null,warmup:!!s.warmup}))}))
   };
   rec.volume = sessionVolume(rec);
   if(a.week) rec.week = a.week; if(a.joint) rec.joint = a.joint;
@@ -7204,10 +7403,11 @@ document.addEventListener('click', function(e){
       const entry={weight:Math.max(0,w), reps:r, rpe, warmup:warm};
       if(loadOf(ex.exerciseId)==='band') entry.band = (ex.draft&&ex.draft.band) || 'Medium';
       const wasEdit = ex.editIdx!=null;
+      if(ex.per){ entry.sd = wasEdit ? ex.sets[ex.editIdx].sd : curSide(ex); if(!wasEdit) ex.sideNow = entry.sd; }   // stay on this side until it is done
       if(ex.editIdx!=null){ ex.sets[ex.editIdx]=entry; ex.editIdx=null; }
       else{
         ex.sets.push(entry);
-        if(!warm && workingSets(ex).length>=ex.targetSets){ ex.complete=true; ex.justDone=true; }
+        if(!warm && setsDone(ex)){ ex.complete=true; ex.justDone=true; }
       }
       ex.draft={weight:entry.weight, reps:entry.reps, rpe:'', warm:false, band:entry.band};
       if(P.id==='forge' && !wasEdit){ if(ex.exerciseId==='bow_hold' && !warm) logHolds(1, r, 'home'); setLogged(i, warm); break; }
@@ -7271,14 +7471,14 @@ document.addEventListener('click', function(e){
     case 'pl-delset': {
       const ex=S.active&&S.active.exercises[+D.i]; if(!ex||ex.editIdx==null) break;
       ex.sets.splice(ex.editIdx,1); ex.editIdx=null;
-      if(workingSets(ex).length<ex.targetSets) ex.complete=false;
+      if(!setsDone(ex)) ex.complete=false;
       save(); render(true); toast('Set deleted'); break; }
     case 'pl-doneex': {
       const ex=S.active&&S.active.exercises[+D.i]; if(!ex) break;
       ex.complete=true; ex.editIdx=null; save(); render(true); break; }
     case 'pl-addset': {
       const ex=S.active&&S.active.exercises[+D.i]; if(!ex) break;
-      ex.complete=false; save(); render(true); break; }
+      if(P.id==='forge') moreSets(ex); else ex.complete=false; save(); render(true); break; }
     case 'pl-finish': sheetFinish(); break;
     case 'fin-save': finishSave(false); break;
     case 'fin-save-stretch': finishSave(true); break;
